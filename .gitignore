@@ -1,0 +1,26 @@
+# Swift & Xcode
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+
+# Packaged app builds
+dist/
+*.app/
+*.dmg
+*.pkg
+
+# Local vaults & test databases (NEVER commit real vaults)
+*.ownvault
+*.vault
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# macOS metadata
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
