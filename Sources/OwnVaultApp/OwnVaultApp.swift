@@ -12,8 +12,8 @@ struct OwnVaultApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("OwnVault", id: "main") {
-            RootContentView(vm: vm)
+        Window("OwnVault", id: "main") {
+            RootContentView(vm: vm, appDelegate: appDelegate)
                 .preferredColorScheme(vm.themeMode.colorScheme)
                 .frame(minWidth: 700, minHeight: 520)
                 .onAppear {
@@ -34,6 +34,13 @@ struct OwnVaultApp: App {
             }
 
             CommandMenu("Vault") {
+                Button("Show Main Window") {
+                    appDelegate.showMainWindow()
+                }
+                .keyboardShortcut("0", modifiers: .command)
+
+                Divider()
+
                 Button("Lock Vault Now") {
                     vm.lock(reason: "Locked manually")
                 }
@@ -76,7 +83,10 @@ struct OwnVaultApp: App {
     }
 }
 
+@MainActor
 final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
+    var openMainWindowAction: (() -> Void)?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         if NSApplication.shared.activationPolicy() != .regular {
             NSApplication.shared.setActivationPolicy(.regular)
@@ -87,10 +97,38 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            showMainWindow()
+        } else {
+            sender.activate(ignoringOtherApps: true)
+        }
+        return true
+    }
+
+    func showMainWindow() {
+        // Si hay una ventana minimizada en el Dock, restaurarla
+        if let minimized = NSApplication.shared.windows.first(where: { $0.isMiniaturized && $0.canBecomeMain }) {
+            minimized.deminiaturize(nil)
+            minimized.makeKeyAndOrderFront(nil)
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            return
+        }
+        // Si la ventana ya existe pero está oculta/detrás, traerla al frente; si se cerró, reabrirla via SwiftUI
+        if let existing = NSApplication.shared.windows.first(where: { $0.canBecomeMain && $0.isVisible }) {
+            existing.makeKeyAndOrderFront(nil)
+        } else {
+            openMainWindowAction?()
+        }
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
 }
 
 struct RootContentView: View {
     @Bindable var vm: VaultViewModel
+    let appDelegate: AppLifecycleDelegate
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -121,6 +159,11 @@ struct RootContentView: View {
                 .shadow(color: Color.black.opacity(0.28), radius: 12, y: 5)
                 .padding(.bottom, 22)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .onAppear {
+            appDelegate.openMainWindowAction = {
+                openWindow(id: "main")
             }
         }
         .sheet(isPresented: $vm.showingGeneratorSheet) {
