@@ -136,7 +136,7 @@ struct ItemEditorSheet: View {
                                 .padding(18)
                                 .frame(width: 410)
                                 .background(OVTheme.surface)
-                                .preferredColorScheme(.light)
+                                .preferredColorScheme(vm.themeMode.colorScheme)
                             }
                         }
 

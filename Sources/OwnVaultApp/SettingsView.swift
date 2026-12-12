@@ -89,6 +89,23 @@ private struct SecuritySettingsPane: View {
 
     var body: some View {
         VStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("APPEARANCE")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundStyle(OVTheme.inkMuted)
+
+                HStack {
+                    Text("Interface Theme")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(OVTheme.inkPrimary)
+                    Spacer()
+                    ThemeTogglePill(mode: $vm.themeMode)
+                        .frame(width: 170)
+                }
+            }
+            .ovCard(cornerRadius: 14, padding: 16)
+
             VStack(alignment: .leading, spacing: 14) {
                 Text("AUTO-LOCK & CLIPBOARD")
                     .font(.system(size: 10.5, weight: .bold, design: .rounded))

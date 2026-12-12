@@ -62,10 +62,17 @@ public final class VaultViewModel {
     public var showingGeneratorSheet: Bool = false
     public var showingNewItemSheet: Bool = false
     public var showingSettingsSheet: Bool = false
+    public var inspectingRecord: VaultRecord?
     public var editingRecord: VaultRecord?
     public var lastLockReason: String?
 
     // MARK: - Local Preferences (non-sensitive)
+    public var themeMode: AppThemeMode {
+        didSet {
+            UserDefaults.standard.set(themeMode.rawValue, forKey: Keys.themeMode)
+            NSApplication.shared.appearance = NSAppearance(named: themeMode == .dark ? .darkAqua : .aqua)
+        }
+    }
     public var autoLockMinutes: Int {
         didSet {
             UserDefaults.standard.set(autoLockMinutes, forKey: Keys.autoLockMinutes)
@@ -106,6 +113,7 @@ public final class VaultViewModel {
         static let autoLockMinutes = "ownvault.pref.autoLockMinutes"
         static let clipboardClearSeconds = "ownvault.pref.clipboardClearSeconds"
         static let screenCaptureProtection = "ownvault.pref.screenCaptureProtection"
+        static let themeMode = "ownvault.pref.themeMode"
     }
 
     public init(vaultURL: URL = EncryptedSQLiteStore.defaultVaultURL()) {
@@ -113,9 +121,12 @@ public final class VaultViewModel {
         self.vaultIdentifier = vaultURL.path
 
         let defaults = UserDefaults.standard
+        let savedTheme = defaults.string(forKey: Keys.themeMode).flatMap(AppThemeMode.init(rawValue:)) ?? .light
+        self.themeMode = savedTheme
         self.autoLockMinutes = defaults.object(forKey: Keys.autoLockMinutes) as? Int ?? 5
         self.clipboardClearSeconds = defaults.object(forKey: Keys.clipboardClearSeconds) as? Int ?? 25
         self.screenCaptureProtectionEnabled = defaults.object(forKey: Keys.screenCaptureProtection) as? Bool ?? true
+        NSApplication.shared.appearance = NSAppearance(named: savedTheme == .dark ? .darkAqua : .aqua)
 
         self.isTouchIDEnabledForVault = biometricStore.hasStoredKey(for: vaultIdentifier)
 
@@ -342,6 +353,7 @@ public final class VaultViewModel {
         selectedRecord = nil
         selectedItemID = nil
         searchQuery = ""
+        inspectingRecord = nil
         editingRecord = nil
         showingNewItemSheet = false
         clipboardGuard.clearImmediatelyIfOwned()
@@ -367,6 +379,18 @@ public final class VaultViewModel {
         }
     }
 
+    public func inspectItem(_ id: UUID) async {
+        selectedItemID = id
+        guard let dek, let store else { return }
+        do {
+            let record = try await store.fetchItem(id: id, dek: dek)
+            self.selectedRecord = record
+            self.inspectingRecord = record
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     public func saveItem(_ record: VaultRecord) async {
         guard let dek, let store else { return }
         var updated = record
@@ -377,6 +401,9 @@ public final class VaultViewModel {
             self.summaries = try await store.fetchAllSummaries(dek: dek)
             self.selectedItemID = updated.id
             self.selectedRecord = updated
+            if self.inspectingRecord?.id == updated.id {
+                self.inspectingRecord = updated
+            }
             showToast("Saved & encrypted locally")
         } catch {
             errorMessage = error.localizedDescription
@@ -388,6 +415,9 @@ public final class VaultViewModel {
         do {
             try await store.deleteItem(id: id)
             self.summaries = try await store.fetchAllSummaries(dek: dek)
+            if inspectingRecord?.id == id {
+                inspectingRecord = nil
+            }
             if selectedItemID == id {
                 selectedItemID = filteredSummaries.first?.id
                 await selectItem(selectedItemID)
@@ -408,6 +438,9 @@ public final class VaultViewModel {
             self.summaries = try await store.fetchAllSummaries(dek: dek)
             if selectedItemID == id {
                 self.selectedRecord = record
+            }
+            if inspectingRecord?.id == id {
+                self.inspectingRecord = record
             }
         } catch {
             errorMessage = error.localizedDescription

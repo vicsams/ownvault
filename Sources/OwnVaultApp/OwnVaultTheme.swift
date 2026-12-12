@@ -2,43 +2,78 @@ import AppKit
 import SwiftUI
 import VaultCrypto
 
-/// Custom crafted light design system for OwnVault — clean, architectural, low-glare light theme
-/// that feels like a bespoke modern workspace rather than a stock macOS system utility.
-enum OVTheme {
-    // Surfaces
-    static let canvas = Color(red: 0.965, green: 0.970, blue: 0.982)        // #F6F7FA
-    static let sidebar = Color(red: 0.935, green: 0.945, blue: 0.965)       // #EEF1F6
-    static let surface = Color.white                                        // #FFFFFF
-    static let surfaceMuted = Color(red: 0.955, green: 0.962, blue: 0.978)  // #F4F5F9
-    static let inputFill = Color(red: 0.976, green: 0.980, blue: 0.988)     // #F9FAFC
+public enum AppThemeMode: String, CaseIterable, Sendable {
+    case light
+    case dark
 
-    // Borders
-    static let border = Color(red: 0.885, green: 0.902, blue: 0.932)        // #E2E6EE
-    static let borderStrong = Color(red: 0.795, green: 0.825, blue: 0.875)  // #CBD2DF
+    public var colorScheme: ColorScheme {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
 
-    // Typography Ink
-    static let inkPrimary = Color(red: 0.059, green: 0.090, blue: 0.165)    // #0F172A
-    static let inkSecondary = Color(red: 0.278, green: 0.333, blue: 0.412)  // #475569
-    static let inkMuted = Color(red: 0.545, green: 0.595, blue: 0.675)      // #8B98AC
+    public var label: String {
+        switch self {
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
 
-    // Brand & Semantic Accents
-    static let accent = Color(red: 0.145, green: 0.388, blue: 0.922)        // #2563EB
-    static let accentDark = Color(red: 0.114, green: 0.306, blue: 0.847)    // #1D4ED8
-    static let accentSoft = Color(red: 0.933, green: 0.957, blue: 1.000)    // #EEF4FF
-
-    static let obsidian = Color(red: 0.075, green: 0.105, blue: 0.180)      // #131B2E
-
-    static let emerald = Color(red: 0.020, green: 0.588, blue: 0.412)       // #059669
-    static let emeraldSoft = Color(red: 0.925, green: 0.992, blue: 0.961)   // #ECFDF5
-
-    static let amber = Color(red: 0.851, green: 0.467, blue: 0.024)         // #D97706
-    static let amberSoft = Color(red: 1.000, green: 0.984, blue: 0.922)     // #FFFBEB
-
-    static let rose = Color(red: 0.863, green: 0.149, blue: 0.149)          // #DC2626
-    static let roseSoft = Color(red: 0.996, green: 0.949, blue: 0.949)      // #FEF2F2
+    public var iconName: String {
+        switch self {
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        }
+    }
 }
 
-// MARK: - Brand Logo View (loads generated PNG from Resources if bundled, else vector mark)
+/// Custom crafted dual Light & Dark design system for OwnVault.
+/// Uses dynamic NSColor providers so switching Light <-> Dark updates every surface instantaneously.
+enum OVTheme {
+    private static func dynamic(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let c = isDark ? dark : light
+            return NSColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: 1.0)
+        })
+    }
+
+    // Surfaces
+    static let canvas = dynamic(light: (0.965, 0.970, 0.982), dark: (0.055, 0.070, 0.098))        // #F6F7FA / #0E1219
+    static let sidebar = dynamic(light: (0.935, 0.945, 0.965), dark: (0.075, 0.094, 0.129))       // #EEF1F6 / #131821
+    static let surface = dynamic(light: (1.000, 1.000, 1.000), dark: (0.102, 0.125, 0.169))       // #FFFFFF / #1A202B
+    static let surfaceMuted = dynamic(light: (0.950, 0.958, 0.975), dark: (0.137, 0.169, 0.224))  // #F2F4F9 / #232B39
+    static let inputFill = dynamic(light: (0.976, 0.980, 0.988), dark: (0.078, 0.098, 0.137))     // #F9FAFC / #141923
+
+    // Borders
+    static let border = dynamic(light: (0.885, 0.902, 0.932), dark: (0.175, 0.215, 0.285))        // #E2E6EE / #2D3749
+    static let borderStrong = dynamic(light: (0.795, 0.825, 0.875), dark: (0.245, 0.295, 0.385))  // #CBD2DF / #3E4B62
+
+    // Typography Ink
+    static let inkPrimary = dynamic(light: (0.059, 0.090, 0.165), dark: (0.945, 0.961, 0.984))    // #0F172A / #F1F5FB
+    static let inkSecondary = dynamic(light: (0.278, 0.333, 0.412), dark: (0.680, 0.735, 0.820))  // #475569 / #ADBBCE
+    static let inkMuted = dynamic(light: (0.525, 0.578, 0.660), dark: (0.475, 0.535, 0.630))      // #8693A8 / #7988A1
+
+    // Brand & Semantic Accents
+    static let accent = dynamic(light: (0.145, 0.388, 0.922), dark: (0.231, 0.510, 0.965))        // #2563EB / #3B82F6
+    static let accentDark = dynamic(light: (0.114, 0.306, 0.847), dark: (0.145, 0.388, 0.922))
+    static let accentSoft = dynamic(light: (0.933, 0.957, 1.000), dark: (0.115, 0.195, 0.345))
+
+    // Primary high-contrast CTA (dark ink in light mode, bright cobalt in dark mode)
+    static let obsidian = dynamic(light: (0.075, 0.105, 0.180), dark: (0.231, 0.510, 0.965))
+
+    static let emerald = dynamic(light: (0.020, 0.588, 0.412), dark: (0.133, 0.773, 0.569))       // #059669 / #22C591
+    static let emeraldSoft = dynamic(light: (0.925, 0.992, 0.961), dark: (0.075, 0.215, 0.175))
+
+    static let amber = dynamic(light: (0.851, 0.467, 0.024), dark: (0.961, 0.620, 0.043))         // #D97706 / #F59E0B
+    static let amberSoft = dynamic(light: (1.000, 0.984, 0.922), dark: (0.255, 0.185, 0.065))
+
+    static let rose = dynamic(light: (0.863, 0.149, 0.149), dark: (0.973, 0.443, 0.443))          // #DC2626 / #F87171
+    static let roseSoft = dynamic(light: (0.996, 0.949, 0.949), dark: (0.265, 0.105, 0.125))
+}
+
+// MARK: - Brand Logo View
 
 struct OwnVaultLogoView: View {
     let size: CGFloat
@@ -63,7 +98,7 @@ struct OwnVaultLogoView: View {
                 .aspectRatio(contentMode: .fit)
                 .frame(width: size, height: size)
                 .clipShape(RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
-                .shadow(color: OVTheme.accent.opacity(0.22), radius: size * 0.14, y: size * 0.06)
+                .shadow(color: OVTheme.accent.opacity(0.24), radius: size * 0.14, y: size * 0.06)
         } else {
             ZStack {
                 RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
@@ -109,7 +144,7 @@ struct DotGridBackground: View {
             .ignoresSafeArea()
 
             RadialGradient(
-                colors: [OVTheme.accent.opacity(0.08), Color.clear],
+                colors: [OVTheme.accent.opacity(0.10), Color.clear],
                 center: .top,
                 startRadius: 20,
                 endRadius: 480
@@ -136,7 +171,8 @@ struct OVPrimaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(configuration.isPressed ? color.opacity(0.84) : color)
             )
-            .shadow(color: color.opacity(0.18), radius: 6, y: 2)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .shadow(color: color.opacity(0.20), radius: 6, y: 2)
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -160,7 +196,8 @@ struct OVSecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(OVTheme.border, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.03), radius: 2, y: 1)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .shadow(color: Color.black.opacity(0.04), radius: 2, y: 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -172,7 +209,7 @@ struct OVPillIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+            .font(.system(size: 12, weight: .semibold, design: .rounded))
             .foregroundStyle(tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
@@ -180,6 +217,7 @@ struct OVPillIconButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(configuration.isPressed ? background.opacity(0.7) : background)
             )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
@@ -202,7 +240,7 @@ struct OVCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(OVTheme.border, lineWidth: 1)
             )
-            .shadow(color: OVTheme.inkPrimary.opacity(0.04), radius: 10, y: 3)
+            .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
     }
 }
 
@@ -289,5 +327,43 @@ struct StrengthMeterView: View {
                     .foregroundStyle(OVTheme.inkMuted)
             }
         }
+    }
+}
+
+// MARK: - Light / Dark Theme Switcher Pill
+
+struct ThemeTogglePill: View {
+    @Binding var mode: AppThemeMode
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(AppThemeMode.allCases, id: \.self) { option in
+                let active = mode == option
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        mode = option
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: option.iconName)
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(option.label)
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                    }
+                    .foregroundStyle(active ? .white : OVTheme.inkSecondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 5.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(active ? OVTheme.accent : Color.clear)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(OVTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
     }
 }

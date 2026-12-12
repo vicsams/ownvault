@@ -14,13 +14,13 @@ struct OwnVaultApp: App {
     var body: some Scene {
         WindowGroup("OwnVault", id: "main") {
             RootContentView(vm: vm)
-                .preferredColorScheme(.light)
-                .frame(minWidth: 860, minHeight: 560)
+                .preferredColorScheme(vm.themeMode.colorScheme)
+                .frame(minWidth: 700, minHeight: 520)
                 .onAppear {
                     ProcessHardening.setScreenCaptureProtection(enabled: vm.screenCaptureProtectionEnabled)
                 }
         }
-        .defaultSize(width: 1020, height: 660)
+        .defaultSize(width: 960, height: 640)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
@@ -47,6 +47,11 @@ struct OwnVaultApp: App {
 
                 Divider()
 
+                Button("Toggle Light / Dark Theme") {
+                    vm.themeMode = vm.themeMode == .light ? .dark : .light
+                }
+                .keyboardShortcut("t", modifiers: [.command, .shift])
+
                 Button("Create Local Backup") {
                     Task { await vm.createBackupNow() }
                 }
@@ -57,7 +62,7 @@ struct OwnVaultApp: App {
 
         Settings {
             SettingsView(vm: vm)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(vm.themeMode.colorScheme)
         }
 
         MenuBarExtra(
@@ -65,7 +70,7 @@ struct OwnVaultApp: App {
             systemImage: vm.state == .unlocked ? "lock.open.fill" : "lock.shield.fill"
         ) {
             MenuBarPopoverView(vm: vm)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(vm.themeMode.colorScheme)
         }
         .menuBarExtraStyle(.window)
     }
@@ -76,7 +81,6 @@ final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
         if NSApplication.shared.activationPolicy() != .regular {
             NSApplication.shared.setActivationPolicy(.regular)
         }
-        NSApplication.shared.appearance = NSAppearance(named: .aqua)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
@@ -112,26 +116,27 @@ struct RootContentView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(OVTheme.obsidian, in: Capsule())
-                .shadow(color: OVTheme.obsidian.opacity(0.25), radius: 12, y: 5)
+                .background(Color(red: 0.08, green: 0.11, blue: 0.18), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.28), radius: 12, y: 5)
                 .padding(.bottom, 22)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .sheet(isPresented: $vm.showingGeneratorSheet) {
             PasswordGeneratorSheet(vm: vm)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(vm.themeMode.colorScheme)
         }
         .sheet(isPresented: $vm.showingSettingsSheet) {
             SettingsSheetWrapper(vm: vm)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(vm.themeMode.colorScheme)
         }
         .sheet(item: Binding(
             get: { vm.pendingRecoveryKey.map { RecoveryKeyBox(key: $0) } },
             set: { if $0 == nil { vm.pendingRecoveryKey = nil } }
         )) { box in
             RecoveryKeySheet(recoveryKey: box.key, vm: vm)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(vm.themeMode.colorScheme)
         }
     }
 }
