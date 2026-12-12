@@ -441,9 +441,15 @@ private struct VaultGalleryCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Card Header: Avatar + Title/Subtitle + Favorite/2FA badges
+            // Card Header: Brand/Monogram Avatar + Title/Subtitle + Favorite/2FA badges
             HStack(alignment: .top, spacing: 12) {
-                MonogramAvatar(title: item.title, initials: item.initials, category: item.category, size: 40)
+                ServiceAvatarView(
+                    title: item.title,
+                    initials: item.initials,
+                    url: item.url,
+                    category: item.category,
+                    size: 40
+                )
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
@@ -539,8 +545,10 @@ struct MonogramAvatar: View {
     let initials: String
     let category: VaultCategory
     let size: CGFloat
+    var overrideTint: Color? = nil
 
     private var tint: Color {
+        if let overrideTint { return overrideTint }
         let palette: [Color] = [
             OVTheme.accent,
             Color(red: 0.388, green: 0.400, blue: 0.945),
@@ -589,9 +597,10 @@ struct ItemDetailSheet: View {
         VStack(spacing: 0) {
             // Modal Top Header
             HStack(spacing: 14) {
-                MonogramAvatar(
+                ServiceAvatarView(
                     title: payload.title,
                     initials: record.summary.initials,
+                    url: payload.url,
                     category: payload.category,
                     size: 46
                 )

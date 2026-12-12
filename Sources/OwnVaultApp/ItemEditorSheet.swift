@@ -18,6 +18,7 @@ struct ItemEditorSheet: View {
     @State private var isFavorite: Bool
     @State private var showInlineGenerator = false
     @State private var revealPassword = false
+    @State private var selectedPresetID: String?
 
     init(vm: VaultViewModel, existing: VaultRecord?) {
         self.vm = vm
@@ -70,6 +71,54 @@ struct ItemEditorSheet: View {
             // Scrollable Custom Form Body
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
+                    // Quick Preset App Picker (shown when creating a new item)
+                    if existing == nil {
+                        VStack(alignment: .leading, spacing: 8) {
+                            fieldLabel("QUICK APP TEMPLATES")
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: 112, maximum: 140), spacing: 8)],
+                                spacing: 8
+                            ) {
+                                ForEach(ServiceCatalog.presets) { preset in
+                                    let isChosen = selectedPresetID == preset.id
+                                    Button {
+                                        selectedPresetID = preset.id
+                                        title = preset.name
+                                        url = preset.defaultURL
+                                        category = preset.defaultCategory
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            ServiceAvatarView(
+                                                title: preset.name,
+                                                initials: String(preset.name.prefix(2)).uppercased(),
+                                                url: preset.defaultURL,
+                                                category: preset.defaultCategory,
+                                                size: 24
+                                            )
+                                            Text(preset.name)
+                                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                                .foregroundStyle(OVTheme.inkPrimary)
+                                                .lineLimit(1)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 6)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .fill(isChosen ? OVTheme.accentSoft : OVTheme.surface)
+                                        )
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(isChosen ? OVTheme.accent : OVTheme.border, lineWidth: isChosen ? 1.4 : 1)
+                                        )
+                                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
                     // Category Selector Pills
                     VStack(alignment: .leading, spacing: 7) {
                         fieldLabel("CATEGORY")

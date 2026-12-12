@@ -121,9 +121,10 @@ struct MenuBarPopoverView: View {
                                 LazyVStack(spacing: 5) {
                                     ForEach(matchingItems) { item in
                                         HStack(spacing: 9) {
-                                            MonogramAvatar(
+                                            ServiceAvatarView(
                                                 title: item.title,
                                                 initials: item.initials,
+                                                url: item.url,
                                                 category: item.category,
                                                 size: 28
                                             )

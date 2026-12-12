@@ -41,8 +41,13 @@ fi
 if [[ -f "$ROOT_DIR/Config/AppIconPreview.png" ]]; then
   cp "$ROOT_DIR/Config/AppIconPreview.png" "$APP_BUNDLE/Contents/Resources/AppIconPreview.png"
 fi
+if [[ -d "$ROOT_DIR/Config/ServiceIcons" ]]; then
+  mkdir -p "$APP_BUNDLE/Contents/Resources/ServiceIcons"
+  cp "$ROOT_DIR/Config/ServiceIcons/"*.png "$APP_BUNDLE/Contents/Resources/ServiceIcons/" 2>/dev/null || true
+fi
 
 chmod +x "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+xattr -cr "$APP_BUNDLE"
 touch "$APP_BUNDLE"
 
 if [[ "$UNSIGNED" == false ]]; then
