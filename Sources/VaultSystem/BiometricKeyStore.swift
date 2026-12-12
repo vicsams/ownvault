@@ -14,21 +14,21 @@ public enum BiometricError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .biometryUnavailable:
-            return "Touch ID no está disponible o configurado en este Mac."
+            return "Touch ID is not available or configured on this Mac."
         case .authenticationFailed(let reason):
-            return "Autenticación biométrica cancelada o fallida: \(reason)"
+            return "Biometric authentication cancelled or failed: \(reason)"
         case .biometryDomainChanged:
-            return "Se detectaron cambios en las huellas de Touch ID. Introduce tu Contraseña Maestra por seguridad."
+            return "Touch ID fingerprints changed. Enter your Master Password to re-verify."
         case .keychainError(let status):
-            return "Error en el llavero local de macOS (OSStatus \(status))."
+            return "macOS local Keychain error (OSStatus \(status))."
         case .notEnrolledInVault:
-            return "Touch ID no está habilitado para esta bóveda."
+            return "Touch ID is not enabled for this vault."
         }
     }
 }
 
-/// Custodia la DEK en el llavero ESTRICTAMENTE LOCAL (`kSecAttrSynchronizable = false`),
-/// sin sincronización a iCloud, vinculada al estado actual de huellas de Touch ID.
+/// Stores the DEK in the STRICTLY LOCAL macOS Keychain (`kSecAttrSynchronizable = false`),
+/// never synced to iCloud, bound to the current Touch ID biometric enrollment set.
 public final class BiometricKeyStore: Sendable {
     private let service = "dev.ownvault.local.dek"
     private let domainStateKeyPrefix = "dev.ownvault.biometry.domain."
@@ -62,7 +62,6 @@ public final class BiometricKeyStore: Sendable {
             throw BiometricError.biometryUnavailable
         }
 
-        // Guardamos hash del estado biométrico actual para invalidar si se registran nuevas huellas
         if let domainState = context.evaluatedPolicyDomainState {
             let digest = Data(SHA256.hash(data: domainState))
             UserDefaults.standard.set(digest, forKey: domainStateKeyPrefix + vaultID)
@@ -72,7 +71,6 @@ public final class BiometricKeyStore: Sendable {
 
         let rawData = dek.withUnsafeBytes { Data($0) }
 
-        // Intento 1: AccessControl hardware (.biometryCurrentSet) si el binario tiene firma con Keychain entitlement
         var acError: Unmanaged<CFError>?
         if let accessControl = SecAccessControlCreateWithFlags(
             kCFAllocatorDefault,
@@ -92,8 +90,6 @@ public final class BiometricKeyStore: Sendable {
             if hwStatus == errSecSuccess {
                 return
             }
-            // En compilaciones Open Source ad-hoc sin perfil de Apple Developer, -34018 indica falta de entitlement;
-            // caemos al llavero local + verificación estricta LAContext + domainState.
             if hwStatus != errSecMissingEntitlement {
                 throw BiometricError.keychainError(hwStatus)
             }
@@ -115,21 +111,20 @@ public final class BiometricKeyStore: Sendable {
 
     public func retrieveDEK(
         for vaultID: String,
-        reason: String = "Desbloquear tu bóveda local de OwnVault"
+        reason: String = "Unlock your local OwnVault"
     ) async throws -> SecureBuffer {
         guard hasStoredKey(for: vaultID) else {
             throw BiometricError.notEnrolledInVault
         }
 
         let context = LAContext()
-        context.localizedCancelTitle = "Usar Contraseña Maestra"
+        context.localizedCancelTitle = "Use Master Password"
 
         var policyError: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &policyError) else {
             throw BiometricError.biometryUnavailable
         }
 
-        // Verifica que no se hayan añadido ni cambiado huellas desde que se habilitó Touch ID
         if let savedDigest = UserDefaults.standard.data(forKey: domainStateKeyPrefix + vaultID),
            let currentDomain = context.evaluatedPolicyDomainState {
             let currentDigest = Data(SHA256.hash(data: currentDomain))
@@ -145,7 +140,7 @@ public final class BiometricKeyStore: Sendable {
                 localizedReason: reason
             )
             guard authenticated else {
-                throw BiometricError.authenticationFailed("No verificado")
+                throw BiometricError.authenticationFailed("Not verified")
             }
         } catch {
             throw BiometricError.authenticationFailed(error.localizedDescription)

@@ -19,16 +19,16 @@ public enum SidebarFilter: Hashable {
 
     var title: String {
         switch self {
-        case .all: return "Todos los elementos"
-        case .favorites: return "Favoritos"
-        case .totp: return "Códigos 2FA"
+        case .all: return "All Items"
+        case .favorites: return "Favorites"
+        case .totp: return "2FA Codes"
         case .category(let cat): return cat.displayName
         }
     }
 
     var symbolName: String {
         switch self {
-        case .all: return "tray.full.fill"
+        case .all: return "square.grid.2x2.fill"
         case .favorites: return "star.fill"
         case .totp: return "clock.badge.checkmark.fill"
         case .category(let cat): return cat.symbolName
@@ -61,6 +61,7 @@ public final class VaultViewModel {
     public var pendingRecoveryKey: String?
     public var showingGeneratorSheet: Bool = false
     public var showingNewItemSheet: Bool = false
+    public var showingSettingsSheet: Bool = false
     public var editingRecord: VaultRecord?
     public var lastLockReason: String?
 
@@ -197,14 +198,13 @@ public final class VaultViewModel {
         generateRecoveryKey: Bool
     ) async {
         guard !masterPassword.isEmpty else {
-            errorMessage = "Debes introducir una contraseña maestra."
+            errorMessage = "Please enter a master password."
             return
         }
         isBusy = true
         errorMessage = nil
 
         do {
-            // Derivación Argon2id en segundo plano para mantener 60fps en la UI
             let created = try await Task.detached(priority: .userInitiated) {
                 try VaultEnvelope.createVault(
                     masterPassword: masterPassword,
@@ -229,7 +229,7 @@ public final class VaultViewModel {
                     try biometricStore.storeDEK(created.dek, for: vaultIdentifier)
                     self.isTouchIDEnabledForVault = true
                 } catch {
-                    showToast("Bóveda creada (Touch ID no activado: \(error.localizedDescription))")
+                    showToast("Vault created (Touch ID skipped: \(error.localizedDescription))")
                 }
             }
 
@@ -243,7 +243,7 @@ public final class VaultViewModel {
 
     public func unlock(masterPassword: String) async {
         guard !masterPassword.isEmpty else {
-            errorMessage = "Introduce tu contraseña maestra."
+            errorMessage = "Enter your master password."
             return
         }
         isBusy = true
@@ -278,7 +278,7 @@ public final class VaultViewModel {
     public func unlockWithRecoveryKey(_ recoveryKey: String) async {
         let trimmed = recoveryKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            errorMessage = "Introduce tu clave de recuperación."
+            errorMessage = "Enter your recovery key."
             return
         }
         isBusy = true
@@ -300,7 +300,7 @@ public final class VaultViewModel {
             if let firstID = self.selectedItemID {
                 await selectItem(firstID)
             }
-            showToast("Bóveda recuperada. Puedes cambiar tu contraseña maestra en Ajustes.")
+            showToast("Vault recovered. You can set a new master password in Settings.")
         } catch {
             self.errorMessage = error.localizedDescription
         }
@@ -377,7 +377,7 @@ public final class VaultViewModel {
             self.summaries = try await store.fetchAllSummaries(dek: dek)
             self.selectedItemID = updated.id
             self.selectedRecord = updated
-            showToast("Guardado y cifrado en local")
+            showToast("Saved & encrypted locally")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -392,7 +392,7 @@ public final class VaultViewModel {
                 selectedItemID = filteredSummaries.first?.id
                 await selectItem(selectedItemID)
             }
-            showToast("Elemento eliminado de la bóveda")
+            showToast("Item permanently removed")
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -431,39 +431,39 @@ public final class VaultViewModel {
         case .username:
             guard !record.payload.username.isEmpty else { return }
             clipboardGuard.copyPlain(record.payload.username)
-            showToast("Usuario copiado")
+            showToast("Username copied")
         case .password:
             guard !record.payload.password.isEmpty else { return }
             clipboardGuard.copySecret(record.payload.password, clearAfterSeconds: TimeInterval(clipboardClearSeconds))
-            showToast("Contraseña copiada · Auto-borrado en \(clipboardClearSeconds) s")
+            showToast("Password copied · Clears in \(clipboardClearSeconds)s")
         case .totp:
             guard let config = TOTPGenerator.Configuration.parse(record.payload.totpSecret),
                   let snapshot = try? TOTPGenerator.generate(config: config)
             else {
-                showToast("Código 2FA inválido")
+                showToast("Invalid 2FA secret")
                 return
             }
             clipboardGuard.copySecret(snapshot.code, clearAfterSeconds: TimeInterval(min(clipboardClearSeconds, 30)))
-            showToast("Código 2FA \(snapshot.formattedCode) copiado")
+            showToast("2FA code \(snapshot.formattedCode) copied")
         case .url:
             guard !record.payload.url.isEmpty else { return }
             clipboardGuard.copyPlain(record.payload.url)
-            showToast("URL copiada")
+            showToast("URL copied")
         case .notes:
             guard !record.payload.notes.isEmpty else { return }
             clipboardGuard.copySecret(record.payload.notes, clearAfterSeconds: TimeInterval(clipboardClearSeconds))
-            showToast("Notas copiadas · Auto-borrado en \(clipboardClearSeconds) s")
+            showToast("Secure notes copied · Clears in \(clipboardClearSeconds)s")
         }
     }
 
     public func copyGeneratedSecret(_ secret: String) {
         clipboardGuard.copySecret(secret, clearAfterSeconds: TimeInterval(clipboardClearSeconds))
-        showToast("Contraseña generada copiada · Auto-borrado en \(clipboardClearSeconds) s")
+        showToast("Generated password copied · Clears in \(clipboardClearSeconds)s")
     }
 
     public func copyRecoveryKey(_ key: String) {
         clipboardGuard.copySecret(key, clearAfterSeconds: 60)
-        showToast("Clave de recuperación copiada (se borrará en 60 s)")
+        showToast("Recovery key copied · Clears in 60s")
     }
 
     // MARK: - Security & Backup Settings
@@ -471,13 +471,13 @@ public final class VaultViewModel {
     public func setTouchID(enabled: Bool) {
         if enabled {
             guard let dek else {
-                errorMessage = "Desbloquea la bóveda para activar Touch ID."
+                errorMessage = "Unlock the vault first to enable Touch ID."
                 return
             }
             do {
                 try biometricStore.storeDEK(dek, for: vaultIdentifier)
                 isTouchIDEnabledForVault = true
-                showToast("Touch ID local activado")
+                showToast("Local Touch ID enabled")
             } catch {
                 errorMessage = error.localizedDescription
                 isTouchIDEnabledForVault = false
@@ -485,7 +485,7 @@ public final class VaultViewModel {
         } else {
             biometricStore.removeDEK(for: vaultIdentifier)
             isTouchIDEnabledForVault = false
-            showToast("Touch ID desactivado")
+            showToast("Touch ID disabled")
         }
     }
 
@@ -506,7 +506,7 @@ public final class VaultViewModel {
                 )
             }.value
             try await store.saveHeader(updatedHeader)
-            showToast("Contraseña maestra actualizada al instante")
+            showToast("Master password updated instantly")
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -518,7 +518,7 @@ public final class VaultViewModel {
         guard let store else { return }
         do {
             let url = try await VaultBackupManager.performRotatingBackup(store: store, vaultURL: vaultURL)
-            showToast("Respaldo cifrado creado: \(url.lastPathComponent)")
+            showToast("Encrypted backup created: \(url.lastPathComponent)")
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -17,27 +17,36 @@ for arg in "$@"; do
   esac
 done
 
-echo "==> Compilando $APP_NAME en modo Release..."
-swift build --package-path "$ROOT_DIR" -c release "${EXTRA_BUILD_ARGS[@]}"
+echo "==> Building $APP_NAME (Release)..."
+swift build --package-path "$ROOT_DIR" -c release ${EXTRA_BUILD_ARGS[@]+"${EXTRA_BUILD_ARGS[@]}"}
 
-BIN_DIR="$(swift build --package-path "$ROOT_DIR" -c release "${EXTRA_BUILD_ARGS[@]}" --show-bin-path)"
+BIN_DIR="$(swift build --package-path "$ROOT_DIR" -c release ${EXTRA_BUILD_ARGS[@]+"${EXTRA_BUILD_ARGS[@]}"} --show-bin-path)"
 EXECUTABLE="$BIN_DIR/$APP_NAME"
 
 if [[ ! -f "$EXECUTABLE" ]]; then
-  echo "Error: No se encontró el binario en $EXECUTABLE"
+  echo "Error: Binary not found at $EXECUTABLE"
   exit 1
 fi
 
-echo "==> Ensamblando $APP_BUNDLE..."
+echo "==> Assembling $APP_BUNDLE..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
 cp "$EXECUTABLE" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 cp "$ROOT_DIR/Config/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
+
+if [[ -f "$ROOT_DIR/Config/AppIcon.icns" ]]; then
+  cp "$ROOT_DIR/Config/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
+fi
+if [[ -f "$ROOT_DIR/Config/AppIconPreview.png" ]]; then
+  cp "$ROOT_DIR/Config/AppIconPreview.png" "$APP_BUNDLE/Contents/Resources/AppIconPreview.png"
+fi
+
 chmod +x "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+touch "$APP_BUNDLE"
 
 if [[ "$UNSIGNED" == false ]]; then
-  echo "==> Firmando localmente (ad-hoc + App Sandbox sin red)..."
+  echo "==> Signing locally (ad-hoc + Zero-Network App Sandbox)..."
   codesign --force --deep --options runtime \
     --entitlements "$ROOT_DIR/Config/App.entitlements" \
     --sign - "$APP_BUNDLE"
@@ -47,6 +56,6 @@ BIN_SIZE="$(du -sh "$APP_BUNDLE" | awk '{print $1}')"
 SHA="$(shasum -a 256 "$APP_BUNDLE/Contents/MacOS/$APP_NAME" | awk '{print $1}')"
 
 echo ""
-echo "✓ Empaquetado listo: $APP_BUNDLE ($BIN_SIZE)"
-echo "  SHA-256 binario:   $SHA"
-echo "  Para abrirlo:      open \"$APP_BUNDLE\""
+echo "✓ App bundle ready: $APP_BUNDLE ($BIN_SIZE)"
+echo "  Binary SHA-256:   $SHA"
+echo "  Launch with:      open \"$APP_BUNDLE\""

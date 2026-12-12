@@ -1,60 +1,57 @@
 # OwnVault
 
-**OwnVault** es un gestor de contraseñas **100% local, nativo para macOS y de código abierto**, diseñado para consumir la mínima cantidad de recursos posible sin sacrificar una interfaz moderna, rápida y agradable.
+**OwnVault** is a **100% local, ultra-lightweight, open-source password manager for macOS**, designed with a custom crafted light interface and zero cloud dependencies.
 
-> **Cero nube. Cero telemetría. Cero dependencias opacas.**
-> Tus credenciales viven cifradas únicamente en tu Mac. La aplicación se empaqueta con App Sandbox **sin permisos de red**.
+> **Zero cloud. Zero telemetry. Zero third-party supply-chain bloat.**
+> Your credentials stay encrypted solely on your Mac. The `.app` bundle runs under macOS App Sandbox with **no network permissions**.
 
-## Características (MVP v0.1)
+## Features (v0.1)
 
-- **Nativo en Swift 6 + SwiftUI + AppKit**: ~25–45 MB de RAM en uso, `0.0%` de CPU en reposo, arranque instantáneo.
-- **Cifrado de Grado Militar (Envelope Encryption)**:
-  - Derivación de clave maestra con **Argon2id** (implementación oficial PHC RFC 9106 vendoreada en C).
-  - Cifrado autenticado **AES-256-GCM** (acelerado por hardware con Apple CryptoKit) con **AAD** vinculado al UUID de cada registro.
-  - Llave de datos interna (**DEK**) separada de la clave derivada (**KEK**) + generación de **Clave de Recuperación (Recovery Key)** local.
-- **Higiene de Memoria y Sistema**:
-  - `SecureBuffer` con páginas bloqueadas en RAM (`mlock`) para evitar swap en SSD y limpieza determinista (`memset_s`).
-  - Portapapeles oculto (`org.nspasteboard.ConcealedType` + `TransientType`) con auto-borrado seguro a los 25 segundos.
-  - Auto-bloqueo al suspender el Mac, bloquear la pantalla, cambiar de usuario o tras inactividad.
-  - Protección opcional contra capturas/compartición de pantalla (`NSWindow.SharingType.none`).
-- **Biometría Hardware**: Desbloqueo rápido con **Touch ID** respaldado por el llavero estrictamente local (`kSecAttrSynchronizable = false`, `.biometryCurrentSet`).
-- **Productividad Nativa**:
-  - Ventana principal con navegación de 3 paneles, búsqueda instantánea (`⌘F`) y categorías (Logins, Notas Seguras, Tarjetas, Claves API, Favoritos).
-  - Acceso ultrarrápido desde la **Barra de Menús** de macOS (`MenuBarExtra`).
-  - Generador CSPRNG de contraseñas y *passphrases* con cálculo real de entropía en bits.
-  - Códigos **2FA TOTP** (RFC 6238) completamente offline con contador visual en vivo.
+- **Native Swift 6 Performance**: ~25–45 MB RAM footprint, `0.0%` idle CPU, ~3 MB `.app` bundle, instant launch.
+- **Custom Crafted Light Interface**: Bespoke 3-pane light design system with pill navigation, elevated white detail cards, instant search (`⌘F`), and cohesive Menu Bar quick access.
+- **Envelope Encryption Architecture**:
+  - **Argon2id** key derivation (official PHC RFC 9106 C reference vendored locally, 64 MiB default).
+  - **AES-256-GCM** hardware-accelerated authenticated encryption via Apple CryptoKit with per-record UUID **AAD** binding.
+  - Separate **DEK** & **KEK** keys enabling instant master password changes + offline **Recovery Key** generation.
+- **OS & Memory Hardening**:
+  - `SecureBuffer` pinned in physical RAM (`mlock`) to prevent SSD swap leakage and deterministic zeroing (`memset_s`).
+  - Concealed clipboard (`org.nspasteboard.ConcealedType` + `TransientType`) with 25-second `changeCount`-verified auto-clear.
+  - Automatic vault lock on sleep, screen lock, user switch, or inactivity + optional screen capture protection (`NSWindow.SharingType.none`).
+- **Hardware Biometrics**: Local-only **Touch ID** unlock (`kSecAttrSynchronizable = false`, never synced to iCloud).
+- **Built-in Essentials**: CSPRNG password & passphrase generator with entropy bits, offline **2FA TOTP** (RFC 6238) live countdown ring, and rotating local encrypted SQLite WAL backups.
 
-## Requisitos
+## Requirements
 
-- macOS 14 (Sonoma) o superior (Apple Silicon o Intel).
-- Swift 6.0+ (basta con `xcode-select --install`; no es obligatorio instalar los 15 GB de Xcode completo).
+- macOS 14 (Sonoma) or newer (Apple Silicon or Intel).
+- Swift 6.0+ (`xcode-select --install` is sufficient; full Xcode is optional).
 
-## Compilar y ejecutar en desarrollo
+## Install & Run
 
 ```bash
-# Ejecutar tests criptográficos y de almacenamiento
-./Scripts/test.sh
+# 1. Build a drag-to-Applications DMG installer (dist/OwnVault-0.1.0.dmg)
+./Scripts/build-dmg.sh
+open dist/OwnVault-0.1.0.dmg
 
-# Modo live-rebuild al guardar cambios en archivos .swift (sin reinstalar)
+# 2. Or install directly into /Applications for instant Spotlight & Dock access
+./Scripts/install.sh
+
+# 3. Live-rebuild development loop (incremental rebuild on save, no reinstall needed)
 ./Scripts/dev-watch.sh
 
-# Empaquetar la aplicación nativa OwnVault.app en dist/ (con App Sandbox sin red)
-./Scripts/bundle-app.sh
-open dist/OwnVault.app
+# 4. Run cryptographic & storage test suite
+./Scripts/test.sh
 ```
 
-## Arquitectura y Auditoría
+## Architecture & Security Audit
 
-El repositorio está dividido en módulos independientes para facilitar su auditoría de seguridad:
+- `Sources/CArgon2`: Official PHC Argon2id C implementation (RFC 9106).
+- `Sources/VaultCrypto`: `SecureBuffer`, Argon2id KDF, AES-256-GCM Envelope Encryption, CSPRNG generator, RFC 6238 TOTP.
+- `Sources/VaultStorage`: Transactional SQLite3 WAL store (`secure_delete = ON`, `0600` permissions) & atomic local backups.
+- `Sources/VaultSystem`: Local Touch ID keystore, concealed clipboard guard, auto-lock monitor, process hardening.
+- `Sources/OwnVaultApp`: Bespoke light-theme SwiftUI + AppKit interface and Menu Bar popover.
 
-- `Sources/CArgon2`: Implementación oficial C de referencia PHC Argon2id (RFC 9106).
-- `Sources/VaultCrypto`: `SecureBuffer`, Argon2id, AES-256-GCM Envelope Encryption, CSPRNG, TOTP RFC 6238.
-- `Sources/VaultStorage`: Almacenamiento SQLite3 local en modo WAL (`secure_delete = ON`) y respaldos atómicos.
-- `Sources/VaultSystem`: Touch ID, portapapeles protegido, monitor de reposo/bloqueo y endurecimiento de proceso.
-- `Sources/OwnVaultApp`: Interfaz SwiftUI + AppKit y `MenuBarExtra`.
+See [DOCS/CRYPTOGRAPHY.md](DOCS/CRYPTOGRAPHY.md) and [SECURITY.md](SECURITY.md).
 
-Consulta la especificación criptográfica detallada en [DOCS/CRYPTOGRAPHY.md](DOCS/CRYPTOGRAPHY.md) y nuestra política de divulgación en [SECURITY.md](SECURITY.md).
+## License
 
-## Licencia
-
-Distribuido bajo licencia dual **MIT** ([LICENSE](LICENSE)) o **Apache-2.0** ([LICENSE-APACHE](LICENSE-APACHE)), a tu elección.
+Dual-licensed under **MIT** ([LICENSE](LICENSE)) or **Apache-2.0** ([LICENSE-APACHE](LICENSE-APACHE)), at your option.

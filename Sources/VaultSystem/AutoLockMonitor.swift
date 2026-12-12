@@ -3,10 +3,10 @@ import CoreGraphics
 import Foundation
 
 public enum AutoLockReason: String, Sendable {
-    case systemSleep = "El Mac entró en reposo"
-    case screenLocked = "Se bloqueó la pantalla"
-    case sessionResigned = "Cambio de sesión de usuario"
-    case inactivity = "Tiempo de inactividad excedido"
+    case systemSleep = "Mac went to sleep"
+    case screenLocked = "Screen was locked"
+    case sessionResigned = "User session switched"
+    case inactivity = "Inactivity timeout reached"
 }
 
 /// Supervisa eventos de reposo, bloqueo de pantalla e inactividad del sistema

@@ -3,11 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>es</string>
+    <string>en</string>
     <key>CFBundleDisplayName</key>
     <string>OwnVault</string>
     <key>CFBundleExecutable</key>
     <string>OwnVault</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>dev.ownvault.mac</string>
     <key>CFBundleInfoDictionaryVersion</key>

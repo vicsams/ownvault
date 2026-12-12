@@ -10,4 +10,4 @@ if [[ "${DEV_DIR:-}" == "/Library/Developer/CommandLineTools" ]] && [[ -f "$TEST
   EXTRA_ARGS+=(-Xswiftc -load-plugin-library -Xswiftc "$TESTING_PLUGIN")
 fi
 
-swift test --package-path "$ROOT_DIR" "${EXTRA_ARGS[@]}" "$@"
+swift test --package-path "$ROOT_DIR" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} "$@"

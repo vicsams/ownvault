@@ -2,222 +2,407 @@ import SwiftUI
 import VaultCrypto
 import VaultStorage
 
+/// Custom 3-pane modern light workspace (replaces stock macOS NavigationSplitView chrome).
 struct MainVaultView: View {
     @Bindable var vm: VaultViewModel
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(vm: vm)
-                .navigationSplitViewColumnWidth(min: 190, ideal: 215, max: 260)
-        } content: {
-            ItemListView(vm: vm)
-                .navigationSplitViewColumnWidth(min: 240, ideal: 290, max: 360)
-        } detail: {
-            if let record = vm.selectedRecord {
-                ItemDetailView(record: record, vm: vm)
-            } else {
-                EmptyDetailPlaceholder(vm: vm)
+        HStack(spacing: 0) {
+            // Pane 1: Custom Left Rail
+            CustomSidebarRail(vm: vm)
+                .frame(width: 226)
+
+            Rectangle()
+                .fill(OVTheme.border)
+                .frame(width: 1)
+
+            // Pane 2: Searchable Card List Column
+            CustomItemListPane(vm: vm, searchFocused: $searchFocused)
+                .frame(width: 296)
+
+            Rectangle()
+                .fill(OVTheme.border)
+                .frame(width: 1)
+
+            // Pane 3: Editorial Detail Canvas
+            ZStack {
+                OVTheme.canvas.ignoresSafeArea()
+                if let record = vm.selectedRecord {
+                    CustomItemDetailPane(record: record, vm: vm)
+                } else {
+                    EmptyDetailCanvas(vm: vm)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    vm.showingGeneratorSheet = true
-                } label: {
-                    Label("Generador", systemImage: "wand.and.stars")
-                }
-                .help("Abrir generador de contraseñas (⇧⌘G)")
-
-                Button {
-                    vm.showingNewItemSheet = true
-                } label: {
-                    Label("Nuevo", systemImage: "plus")
-                }
-                .help("Añadir nuevo elemento (⌘N)")
-
-                Button {
-                    vm.lock(reason: "Bloqueado manualmente")
-                } label: {
-                    Label("Bloquear", systemImage: "lock.fill")
-                }
-                .help("Bloquear bóveda ahora (⌘L)")
-            }
+        .background(OVTheme.canvas)
+        .background {
+            // Hidden Cmd+F shortcut hook for custom search bar
+            Button("") { searchFocused = true }
+                .keyboardShortcut("f", modifiers: .command)
+                .opacity(0)
         }
         .sheet(isPresented: $vm.showingNewItemSheet) {
             ItemEditorSheet(vm: vm, existing: nil)
+                .preferredColorScheme(.light)
         }
         .sheet(item: $vm.editingRecord) { record in
             ItemEditorSheet(vm: vm, existing: record)
+                .preferredColorScheme(.light)
         }
     }
 }
 
-private struct SidebarView: View {
+// MARK: - Pane 1: Custom Sidebar Rail
+
+private struct CustomSidebarRail: View {
     @Bindable var vm: VaultViewModel
 
     var body: some View {
-        List(selection: Binding(
-            get: { vm.selectedFilter },
-            set: { newValue in
-                vm.selectedFilter = newValue
+        VStack(alignment: .leading, spacing: 0) {
+            // Top Brand Header (clears macOS traffic-light window controls cleanly)
+            HStack(spacing: 10) {
+                OwnVaultLogoView(size: 30)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("OwnVault")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(OVTheme.inkPrimary)
+                    Text("Local Vault")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(OVTheme.inkMuted)
+                }
+                Spacer()
             }
-        )) {
-            Section("Biblioteca") {
-                sidebarRow(.all, tint: .accentColor)
-                sidebarRow(.favorites, tint: .yellow)
-                sidebarRow(.totp, tint: .green)
+            .padding(.horizontal, 16)
+            .padding(.top, 36)
+            .padding(.bottom, 18)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        railSectionLabel("LIBRARY")
+                        railButton(.all, accentTint: OVTheme.accent)
+                        railButton(.favorites, accentTint: OVTheme.amber)
+                        railButton(.totp, accentTint: OVTheme.emerald)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        railSectionLabel("CATEGORIES")
+                        ForEach(VaultCategory.allCases) { category in
+                            railButton(.category(category), accentTint: categoryColor(category))
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
             }
 
-            Section("Categorías") {
-                ForEach(VaultCategory.allCases) { category in
-                    sidebarRow(.category(category), tint: color(for: category))
+            Spacer(minLength: 8)
+
+            // Bottom Quick Tools + Offline Indicator
+            VStack(spacing: 8) {
+                Divider().overlay(OVTheme.border)
+
+                HStack(spacing: 6) {
+                    Button {
+                        vm.showingGeneratorSheet = true
+                    } label: {
+                        Image(systemName: "wand.and.stars")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkPrimary, background: OVTheme.surface))
+                    .help("Password Generator (⇧⌘G)")
+
+                    Button {
+                        vm.showingSettingsSheet = true
+                    } label: {
+                        Image(systemName: "gearshape.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkPrimary, background: OVTheme.surface))
+                    .help("Settings (⌘,)")
+
+                    Button {
+                        vm.lock(reason: "Locked manually")
+                    } label: {
+                        Image(systemName: "lock.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.rose, background: OVTheme.roseSoft))
+                    .help("Lock Vault (⌘L)")
+                }
+                .padding(.horizontal, 12)
+
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(OVTheme.emerald)
+                        .frame(width: 7, height: 7)
+                    Text("100% Local · Offline")
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OVTheme.emerald)
+                    Spacer()
+                    Text("\(vm.summaries.count)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(OVTheme.inkMuted)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(OVTheme.emeraldSoft, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
+        }
+        .background(OVTheme.sidebar)
+    }
+
+    private func railSectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+            .tracking(0.9)
+            .foregroundStyle(OVTheme.inkMuted)
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+    }
+
+    private func railButton(_ filter: SidebarFilter, accentTint: Color) -> some View {
+        let isSelected = vm.selectedFilter == filter
+        let count = vm.count(for: filter)
+
+        return Button {
+            vm.selectedFilter = filter
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: filter.symbolName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(isSelected ? .white : accentTint)
+                    .frame(width: 24, height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(isSelected ? accentTint : accentTint.opacity(0.12))
+                    )
+
+                Text(filter.title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium, design: .rounded))
+                    .foregroundStyle(isSelected ? OVTheme.inkPrimary : OVTheme.inkSecondary)
+
+                Spacer()
+
+                if count > 0 {
+                    Text("\(count)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(isSelected ? OVTheme.accent : OVTheme.inkMuted)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule().fill(isSelected ? OVTheme.accentSoft : OVTheme.border.opacity(0.6))
+                        )
                 }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isSelected ? OVTheme.surface : Color.clear)
+            )
+            .shadow(color: isSelected ? OVTheme.inkPrimary.opacity(0.06) : .clear, radius: 4, y: 1)
         }
-        .listStyle(.sidebar)
-        .safeAreaInset(edge: .bottom) {
-            HStack(spacing: 6) {
-                Circle()
-                    .fill(.green)
-                    .frame(width: 7, height: 7)
-                Text("100% Local · Offline")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("\(vm.summaries.count)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(.bar)
-        }
+        .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private func sidebarRow(_ filter: SidebarFilter, tint: Color) -> some View {
-        HStack {
-            Label {
-                Text(filter.title)
-            } icon: {
-                Image(systemName: filter.symbolName)
-                    .foregroundStyle(tint)
-            }
-            Spacer()
-            let count = vm.count(for: filter)
-            if count > 0 {
-                Text("\(count)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .tag(filter)
-    }
-
-    private func color(for category: VaultCategory) -> Color {
+    private func categoryColor(_ category: VaultCategory) -> Color {
         switch category {
-        case .login: return .blue
-        case .secureNote: return .orange
-        case .card: return .purple
-        case .apiKey: return .teal
+        case .login: return OVTheme.accent
+        case .secureNote: return OVTheme.amber
+        case .card: return Color(red: 0.486, green: 0.227, blue: 0.929)
+        case .apiKey: return Color(red: 0.055, green: 0.525, blue: 0.565)
         }
     }
 }
 
-private struct ItemListView: View {
+// MARK: - Pane 2: Searchable Item Cards List
+
+private struct CustomItemListPane: View {
     @Bindable var vm: VaultViewModel
+    var searchFocused: FocusState<Bool>.Binding
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            // Header + Search Bar + Add Button
+            VStack(spacing: 12) {
+                HStack {
+                    Text(vm.selectedFilter.title)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(OVTheme.inkPrimary)
+                    Spacer()
+                    Button {
+                        vm.showingNewItemSheet = true
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 12, weight: .bold))
+                            Text("New")
+                                .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(OVTheme.accent, in: Capsule())
+                        .shadow(color: OVTheme.accent.opacity(0.25), radius: 5, y: 2)
+                    }
+                    .buttonStyle(.plain)
+                    .help("New Item (⌘N)")
+                }
+
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(OVTheme.inkMuted)
+
+                    TextField("Search vault...", text: $vm.searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13))
+                        .foregroundStyle(OVTheme.inkPrimary)
+                        .focused(searchFocused)
+
+                    if !vm.searchQuery.isEmpty {
+                        Button {
+                            vm.searchQuery = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(OVTheme.inkMuted)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text("⌘F")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(OVTheme.inkMuted)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(OVTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 4))
+                    }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .background(OVTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 26)
+            .padding(.bottom, 12)
+
             if vm.filteredSummaries.isEmpty {
                 VStack(spacing: 12) {
-                    Image(systemName: vm.searchQuery.isEmpty ? "tray" : "magnifyingglass")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.tertiary)
-                    Text(vm.searchQuery.isEmpty ? "Sin elementos" : "Sin resultados")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
+                    ZStack {
+                        Circle()
+                            .fill(OVTheme.surface)
+                            .frame(width: 52, height: 52)
+                            .overlay(Circle().strokeBorder(OVTheme.border, lineWidth: 1))
+                        Image(systemName: vm.searchQuery.isEmpty ? "tray" : "magnifyingglass")
+                            .font(.system(size: 20))
+                            .foregroundStyle(OVTheme.inkMuted)
+                    }
+                    Text(vm.searchQuery.isEmpty ? "No items yet" : "No matching items")
+                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OVTheme.inkSecondary)
+
                     if vm.searchQuery.isEmpty {
-                        Button("Crear primer elemento") {
+                        Button("Add First Item") {
                             vm.showingNewItemSheet = true
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+                        .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent))
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(vm.filteredSummaries, selection: Binding(
-                    get: { vm.selectedItemID },
-                    set: { newID in
-                        Task { await vm.selectItem(newID) }
-                    }
-                )) { item in
-                    ItemRowView(item: item)
-                        .tag(item.id)
-                        .contextMenu {
-                            Button("Copiar usuario") {
-                                Task { await vm.copyField(.username, for: item.id) }
-                            }
-                            Button("Copiar contraseña (oculta)") {
-                                Task { await vm.copyField(.password, for: item.id) }
-                            }
-                            if item.hasTOTP {
-                                Button("Copiar código 2FA") {
-                                    Task { await vm.copyField(.totp, for: item.id) }
+                ScrollView(showsIndicators: false) {
+                    LazyVStack(spacing: 7) {
+                        ForEach(vm.filteredSummaries) { item in
+                            let isSelected = vm.selectedItemID == item.id
+                            ItemCardRow(item: item, isSelected: isSelected)
+                                .onTapGesture {
+                                    Task { await vm.selectItem(item.id) }
                                 }
-                            }
-                            Divider()
-                            Button(item.isFavorite ? "Quitar de favoritos" : "Marcar como favorito") {
-                                Task { await vm.toggleFavorite(id: item.id) }
-                            }
-                            Button("Eliminar", role: .destructive) {
-                                Task { await vm.deleteItem(id: item.id) }
-                            }
+                                .contextMenu {
+                                    Button("Copy Username") {
+                                        Task { await vm.copyField(.username, for: item.id) }
+                                    }
+                                    Button("Copy Password (Concealed)") {
+                                        Task { await vm.copyField(.password, for: item.id) }
+                                    }
+                                    if item.hasTOTP {
+                                        Button("Copy 2FA Code") {
+                                            Task { await vm.copyField(.totp, for: item.id) }
+                                        }
+                                    }
+                                    Divider()
+                                    Button(item.isFavorite ? "Remove Favorite" : "Add to Favorites") {
+                                        Task { await vm.toggleFavorite(id: item.id) }
+                                    }
+                                    Button("Delete", role: .destructive) {
+                                        Task { await vm.deleteItem(id: item.id) }
+                                    }
+                                }
                         }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
                 }
-                .listStyle(.inset)
             }
         }
-        .searchable(text: $vm.searchQuery, placement: .toolbar, prompt: "Buscar credenciales")
-        .navigationTitle(vm.selectedFilter.title)
+        .background(OVTheme.canvas)
     }
 }
 
-struct ItemRowView: View {
+struct ItemCardRow: View {
     let item: VaultItemSummary
+    let isSelected: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            MonogramAvatar(title: item.title, initials: item.initials, category: item.category, size: 32)
+        HStack(spacing: 11) {
+            MonogramAvatar(title: item.title, initials: item.initials, category: item.category, size: 36)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(item.title)
-                        .font(.body.weight(.medium))
+                        .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(OVTheme.inkPrimary)
                         .lineLimit(1)
                     if item.isFavorite {
                         Image(systemName: "star.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.yellow)
+                            .font(.system(size: 10))
+                            .foregroundStyle(OVTheme.amber)
                     }
                 }
                 Text(item.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(OVTheme.inkMuted)
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
 
             if item.hasTOTP {
-                Image(systemName: "clock.badge.checkmark")
-                    .font(.caption)
-                    .foregroundStyle(.green)
-                    .help("Tiene código 2FA TOTP")
+                Text("2FA")
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(OVTheme.emerald)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2.5)
+                    .background(OVTheme.emeraldSoft, in: Capsule())
             }
         }
-        .padding(.vertical, 3)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isSelected ? OVTheme.surface : Color.clear)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(isSelected ? OVTheme.accent.opacity(0.45) : Color.clear, lineWidth: 1.2)
+        )
+        .shadow(color: isSelected ? OVTheme.accent.opacity(0.08) : .clear, radius: 6, y: 2)
+        .contentShape(Rectangle())
     }
 }
 
@@ -228,7 +413,15 @@ struct MonogramAvatar: View {
     let size: CGFloat
 
     private var tint: Color {
-        let palette: [Color] = [.blue, .indigo, .teal, .green, .orange, .pink, .purple, .mint]
+        let palette: [Color] = [
+            OVTheme.accent,
+            Color(red: 0.310, green: 0.275, blue: 0.898),
+            Color(red: 0.055, green: 0.525, blue: 0.565),
+            OVTheme.emerald,
+            OVTheme.amber,
+            Color(red: 0.859, green: 0.153, blue: 0.467),
+            Color(red: 0.486, green: 0.227, blue: 0.929)
+        ]
         let hash = abs(title.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) })
         return palette[hash % palette.count]
     }
@@ -236,22 +429,26 @@ struct MonogramAvatar: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
-                .fill(tint.gradient.opacity(0.85))
+                .fill(tint.opacity(0.14))
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .strokeBorder(tint.opacity(0.25), lineWidth: 1)
             if category == .login {
                 Text(initials)
-                    .font(.system(size: size * 0.4, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
+                    .font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                    .foregroundStyle(tint)
             } else {
                 Image(systemName: category.symbolName)
-                    .font(.system(size: size * 0.44, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(tint)
             }
         }
         .frame(width: size, height: size)
     }
 }
 
-private struct ItemDetailView: View {
+// MARK: - Pane 3: Editorial Detail Canvas
+
+private struct CustomItemDetailPane: View {
     let record: VaultRecord
     @Bindable var vm: VaultViewModel
     @State private var revealPassword = false
@@ -260,220 +457,247 @@ private struct ItemDetailView: View {
     private var payload: VaultItemPayload { record.payload }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // Cabecera
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                // Hero Header Card
                 HStack(spacing: 14) {
                     MonogramAvatar(
                         title: payload.title,
                         initials: record.summary.initials,
                         category: payload.category,
-                        size: 52
+                        size: 54
                     )
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(payload.title.isEmpty ? "Sin título" : payload.title)
-                            .font(.title2.bold())
-                        Label(payload.category.singularName, systemImage: payload.category.symbolName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(payload.title.isEmpty ? "Untitled" : payload.title)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkPrimary)
+
+                        HStack(spacing: 8) {
+                            Label(payload.category.singularName, systemImage: payload.category.symbolName)
+                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(OVTheme.accent)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(OVTheme.accentSoft, in: Capsule())
+
+                            Text("Updated \(record.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(OVTheme.inkMuted)
+                        }
                     }
 
                     Spacer()
 
-                    Button {
-                        Task { await vm.toggleFavorite(id: record.id) }
-                    } label: {
-                        Image(systemName: payload.isFavorite ? "star.fill" : "star")
-                            .foregroundStyle(payload.isFavorite ? .yellow : .secondary)
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Favorito")
-
-                    Button("Editar") {
-                        vm.editingRecord = record
-                    }
-                    .buttonStyle(.bordered)
-                    .keyboardShortcut("e", modifiers: .command)
-
-                    Button(role: .destructive) {
-                        confirmDelete = true
-                    } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.bordered)
-                    .help("Eliminar elemento")
-                }
-
-                // Tarjeta de Credenciales
-                VStack(spacing: 0) {
-                    if !payload.username.isEmpty {
-                        DetailFieldRow(
-                            label: payload.category == .card ? "Titular / Número" : "Usuario / Email",
-                            value: payload.username,
-                            isMonospaced: payload.category == .card,
-                            onCopy: { vm.copyField(.username, from: record) }
-                        )
-                        Divider().padding(.leading, 14)
-                    }
-
-                    if !payload.password.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(payload.category == .apiKey ? "Secreto / Token" : "Contraseña")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-
-                                    Text(revealPassword ? payload.password : String(repeating: "•", count: min(max(payload.password.count, 10), 22)))
-                                        .font(.system(.body, design: .monospaced))
-                                        .textSelection(.enabled)
-                                }
-
-                                Spacer()
-
-                                Button {
-                                    revealPassword.toggle()
-                                } label: {
-                                    Image(systemName: revealPassword ? "eye.slash" : "eye")
-                                }
-                                .buttonStyle(.borderless)
-                                .help(revealPassword ? "Ocultar" : "Mostrar")
-
-                                Button {
-                                    vm.copyField(.password, from: record)
-                                } label: {
-                                    Label("Copiar", systemImage: "doc.on.doc")
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-
-                            StrengthMeterView(report: PasswordGenerator.evaluateStrength(payload.password))
+                    HStack(spacing: 8) {
+                        Button {
+                            Task { await vm.toggleFavorite(id: record.id) }
+                        } label: {
+                            Image(systemName: payload.isFavorite ? "star.fill" : "star")
+                                .foregroundStyle(payload.isFavorite ? OVTheme.amber : OVTheme.inkMuted)
                         }
-                        .padding(14)
+                        .buttonStyle(OVSecondaryButtonStyle())
+                        .help("Toggle Favorite")
+
+                        Button {
+                            vm.editingRecord = record
+                        } label: {
+                            Label("Edit", systemImage: "pencil")
+                        }
+                        .buttonStyle(OVSecondaryButtonStyle())
+                        .keyboardShortcut("e", modifiers: .command)
+
+                        Button {
+                            confirmDelete = true
+                        } label: {
+                            Image(systemName: "trash")
+                                .foregroundStyle(OVTheme.rose)
+                        }
+                        .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.rose, background: OVTheme.roseSoft))
+                        .help("Delete Item")
+                    }
+                }
+                .ovCard(cornerRadius: 18, padding: 20)
+
+                // Credentials Card
+                if !payload.username.isEmpty || !payload.password.isEmpty || !payload.url.isEmpty {
+                    VStack(spacing: 0) {
+                        if !payload.username.isEmpty {
+                            DetailRowCard(
+                                eyebrow: payload.category == .card ? "HOLDER / NUMBER" : "USERNAME / EMAIL",
+                                value: payload.username,
+                                isMonospaced: payload.category == .card,
+                                copyLabel: "Copy",
+                                onCopy: { vm.copyField(.username, from: record) }
+                            )
+                            if !payload.password.isEmpty || !payload.url.isEmpty {
+                                Divider().overlay(OVTheme.border).padding(.horizontal, 18)
+                            }
+                        }
+
+                        if !payload.password.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack(alignment: .center) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(payload.category == .apiKey ? "SECRET / API TOKEN" : "PASSWORD")
+                                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                            .tracking(0.8)
+                                            .foregroundStyle(OVTheme.inkMuted)
+
+                                        Text(revealPassword ? payload.password : String(repeating: "•", count: min(max(payload.password.count, 10), 22)))
+                                            .font(.system(size: 15, weight: .medium, design: .monospaced))
+                                            .foregroundStyle(OVTheme.inkPrimary)
+                                            .textSelection(.enabled)
+                                    }
+
+                                    Spacer()
+
+                                    Button {
+                                        revealPassword.toggle()
+                                    } label: {
+                                        Image(systemName: revealPassword ? "eye.slash.fill" : "eye.fill")
+                                    }
+                                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkSecondary, background: OVTheme.surfaceMuted))
+                                    .help(revealPassword ? "Hide" : "Reveal")
+
+                                    Button {
+                                        vm.copyField(.password, from: record)
+                                    } label: {
+                                        Label("Copy", systemImage: "doc.on.doc")
+                                    }
+                                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.accent, background: OVTheme.accentSoft))
+                                }
+
+                                StrengthMeterView(report: PasswordGenerator.evaluateStrength(payload.password))
+                            }
+                            .padding(18)
+
+                            if !payload.url.isEmpty {
+                                Divider().overlay(OVTheme.border).padding(.horizontal, 18)
+                            }
+                        }
 
                         if !payload.url.isEmpty {
-                            Divider().padding(.leading, 14)
+                            DetailRowCard(
+                                eyebrow: "WEBSITE / ENDPOINT",
+                                value: payload.url,
+                                isMonospaced: false,
+                                copyLabel: "Copy",
+                                onCopy: { vm.copyField(.url, from: record) }
+                            )
                         }
                     }
-
-                    if !payload.url.isEmpty {
-                        DetailFieldRow(
-                            label: "Sitio web / Endpoint",
-                            value: payload.url,
-                            isMonospaced: false,
-                            onCopy: { vm.copyField(.url, from: record) }
-                        )
-                    }
+                    .background(OVTheme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
+                    .shadow(color: OVTheme.inkPrimary.opacity(0.04), radius: 10, y: 3)
                 }
-                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator, lineWidth: 0.7))
 
-                // Tarjeta 2FA TOTP en vivo (solo corre TimelineView si este ítem tiene TOTP)
+                // Live 2FA TOTP Card (only activates TimelineView when this item has a TOTP secret)
                 if let totpConfig = TOTPGenerator.Configuration.parse(payload.totpSecret) {
                     LiveTOTPCard(config: totpConfig) {
                         vm.copyField(.totp, from: record)
                     }
                 }
 
-                // Notas seguras
+                // Secure Notes Card
                 if !payload.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Notas seguras")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                            Text("SECURE NOTES")
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .tracking(0.8)
+                                .foregroundStyle(OVTheme.inkMuted)
                             Spacer()
                             Button {
                                 vm.copyField(.notes, from: record)
                             } label: {
-                                Label("Copiar", systemImage: "doc.on.doc")
-                                    .font(.caption)
+                                Label("Copy", systemImage: "doc.on.doc")
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkSecondary, background: OVTheme.surfaceMuted))
                         }
 
                         Text(payload.notes)
-                            .font(.body)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(OVTheme.inkPrimary)
+                            .lineSpacing(3)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(14)
-                    .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator, lineWidth: 0.7))
+                    .ovCard(cornerRadius: 18, padding: 18)
                 }
 
-                // Etiquetas
-                if !payload.tags.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(payload.tags, id: \.self) { tag in
-                            Text("#\(tag)")
-                                .font(.caption)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(Color.accentColor.opacity(0.12), in: Capsule())
-                                .foregroundStyle(Color.accentColor)
-                        }
+                // Tags + Encryption Footer
+                HStack(spacing: 8) {
+                    ForEach(payload.tags, id: \.self) { tag in
+                        Text("#\(tag)")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkSecondary)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(OVTheme.surface, in: Capsule())
+                            .overlay(Capsule().strokeBorder(OVTheme.border, lineWidth: 1))
                     }
-                }
 
-                // Metadatos
-                HStack {
-                    Label("AES-256-GCM + AAD", systemImage: "checkmark.shield.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
                     Spacer()
-                    Text("Actualizado: \(record.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+
+                    HStack(spacing: 5) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .foregroundStyle(OVTheme.emerald)
+                        Text("AES-256-GCM + AAD Verified")
+                    }
+                    .font(.system(size: 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(OVTheme.inkMuted)
                 }
-                .padding(.top, 4)
+                .padding(.horizontal, 4)
             }
-            .padding(24)
+            .padding(.horizontal, 26)
+            .padding(.top, 28)
+            .padding(.bottom, 32)
         }
         .onChange(of: record.id) { _, _ in
             revealPassword = false
         }
         .confirmationDialog(
-            "¿Eliminar \"\(payload.title)\" de forma permanente?",
+            "Permanently delete \"\(payload.title)\"?",
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
-            Button("Eliminar", role: .destructive) {
+            Button("Delete Permanently", role: .destructive) {
                 Task { await vm.deleteItem(id: record.id) }
             }
-            Button("Cancelar", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         }
     }
 }
 
-private struct DetailFieldRow: View {
-    let label: String
+private struct DetailRowCard: View {
+    let eyebrow: String
     let value: String
     let isMonospaced: Bool
+    let copyLabel: String
     let onCopy: () -> Void
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(eyebrow)
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .tracking(0.8)
+                    .foregroundStyle(OVTheme.inkMuted)
                 Text(value)
-                    .font(isMonospaced ? .system(.body, design: .monospaced) : .body)
+                    .font(isMonospaced ? .system(size: 14, design: .monospaced) : .system(size: 14.5, weight: .medium))
+                    .foregroundStyle(OVTheme.inkPrimary)
                     .textSelection(.enabled)
             }
             Spacer()
             Button {
                 onCopy()
             } label: {
-                Label("Copiar", systemImage: "doc.on.doc")
+                Label(copyLabel, systemImage: "doc.on.doc")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkSecondary, background: OVTheme.surfaceMuted))
         }
-        .padding(14)
+        .padding(18)
     }
 }
 
@@ -484,31 +708,35 @@ struct LiveTOTPCard: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1.0)) { context in
             let snapshot = try? TOTPGenerator.generate(config: config, at: context.date)
-            HStack(spacing: 14) {
+            HStack(spacing: 16) {
                 if let snapshot {
                     let progress = Double(snapshot.secondsRemaining) / Double(snapshot.period)
+                    let isExpiring = snapshot.secondsRemaining <= 5
+
                     ZStack {
                         Circle()
-                            .stroke(Color.secondary.opacity(0.2), lineWidth: 3.5)
+                            .stroke(OVTheme.border, lineWidth: 4)
                         Circle()
                             .trim(from: 0, to: progress)
                             .stroke(
-                                snapshot.secondsRemaining <= 5 ? Color.red : Color.green,
-                                style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                                isExpiring ? OVTheme.rose : OVTheme.emerald,
+                                style: StrokeStyle(lineWidth: 4, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
                         Text("\(snapshot.secondsRemaining)")
-                            .font(.caption2.monospacedDigit().bold())
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isExpiring ? OVTheme.rose : OVTheme.inkPrimary)
                     }
-                    .frame(width: 34, height: 34)
+                    .frame(width: 40, height: 40)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Código 2FA (TOTP Offline)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("TWO-FACTOR CODE (OFFLINE TOTP)")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(OVTheme.emerald)
                         Text(snapshot.formattedCode)
-                            .font(.system(.title2, design: .monospaced).bold())
-                            .foregroundStyle(snapshot.secondsRemaining <= 5 ? .red : .primary)
+                            .font(.system(size: 24, weight: .bold, design: .monospaced))
+                            .foregroundStyle(isExpiring ? OVTheme.rose : OVTheme.inkPrimary)
                     }
 
                     Spacer()
@@ -516,40 +744,43 @@ struct LiveTOTPCard: View {
                     Button {
                         onCopy()
                     } label: {
-                        Label("Copiar 2FA", systemImage: "doc.on.doc")
+                        Label("Copy 2FA", systemImage: "doc.on.doc")
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.emerald, background: OVTheme.emeraldSoft))
                 } else {
-                    Label("Semilla TOTP inválida (verifica el formato Base32)", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
-                        .font(.callout)
+                    Label("Invalid TOTP secret (check Base32 format)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(OVTheme.amber)
                 }
             }
-            .padding(14)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator, lineWidth: 0.7))
+            .ovCard(cornerRadius: 18, padding: 18)
         }
     }
 }
 
-private struct EmptyDetailPlaceholder: View {
+private struct EmptyDetailCanvas: View {
     @Bindable var vm: VaultViewModel
 
     var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "lock.shield")
-                .font(.system(size: 46))
-                .foregroundStyle(.tertiary)
-            Text("Selecciona un elemento o crea uno nuevo")
-                .font(.title3.weight(.medium))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 16) {
+            OwnVaultLogoView(size: 56)
+                .opacity(0.9)
+
+            VStack(spacing: 4) {
+                Text("Select an item to inspect")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(OVTheme.inkPrimary)
+                Text("Every credential is decrypted on demand and never leaves this Mac.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(OVTheme.inkMuted)
+            }
+
             Button {
                 vm.showingNewItemSheet = true
             } label: {
-                Label("Nuevo elemento (⌘N)", systemImage: "plus")
+                Label("Create New Item", systemImage: "plus")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

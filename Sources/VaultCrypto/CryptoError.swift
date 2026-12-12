@@ -13,21 +13,21 @@ public enum CryptoError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .allocationFailed:
-            return "No se pudo reservar memoria segura en RAM."
+            return "Unable to allocate protected memory in RAM."
         case .randomGenerationFailed(let code):
-            return "Error al obtener entropía criptográfica del sistema (código \(code))."
+            return "Failed to read cryptographic entropy from macOS (code \(code))."
         case .kdfFailed(let code):
-            return "Error al derivar la clave maestra con Argon2id (código \(code))."
+            return "Failed to derive master key using Argon2id (code \(code))."
         case .invalidMasterPassword:
-            return "Contraseña maestra incorrecta o cabecera dañada."
+            return "Incorrect master password or corrupted vault header."
         case .invalidRecoveryKey:
-            return "Clave de recuperación inválida o no corresponde a esta bóveda."
+            return "Invalid recovery key or key does not match this vault."
         case .decryptionFailed:
-            return "No se pudo autenticar o descifrar el registro (posible manipulación)."
+            return "Unable to authenticate or decrypt record (possible tampering)."
         case .invalidTOTPSecret:
-            return "La semilla 2FA (Base32) no es válida."
+            return "Invalid 2FA Base32 secret."
         case .invalidKeyLength:
-            return "Longitud de clave criptográfica inválida."
+            return "Invalid cryptographic key length."
         }
     }
 }

@@ -11,17 +11,17 @@ public enum StorageError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .databaseOpenFailed(let msg):
-            return "No se pudo abrir el archivo de bóveda local: \(msg)"
+            return "Could not open local vault file: \(msg)"
         case .statementFailed(let msg):
-            return "Error en operación SQLite local: \(msg)"
+            return "Local SQLite operation failed: \(msg)"
         case .vaultNotInitialized:
-            return "El archivo de bóveda todavía no está inicializado."
+            return "This vault file has not been initialized yet."
         case .headerCorrupted:
-            return "La cabecera criptográfica de la bóveda está dañada."
+            return "The vault cryptographic header is corrupted."
         case .backupFailed(let msg):
-            return "No se pudo crear la copia de seguridad local: \(msg)"
+            return "Could not create local encrypted backup: \(msg)"
         case .invalidUUID(let raw):
-            return "Identificador de registro inválido en base de datos: \(raw)"
+            return "Invalid record identifier in database: \(raw)"
         }
     }
 }

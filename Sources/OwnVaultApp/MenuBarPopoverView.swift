@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import VaultStorage
 
-/// Acceso ultrarrápido desde la Barra de Menús de macOS sin abrir la ventana principal.
+/// Sleek light-theme Menu Bar popover for 1-click credential copying without opening the main window.
 struct MenuBarPopoverView: View {
     @Bindable var vm: VaultViewModel
     @Environment(\.openWindow) private var openWindow
@@ -26,196 +26,208 @@ struct MenuBarPopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Cabecera
-            HStack {
-                Image(systemName: "lock.shield.fill")
-                    .foregroundStyle(Color.accentColor)
+            // Header
+            HStack(spacing: 8) {
+                OwnVaultLogoView(size: 22)
                 Text("OwnVault")
-                    .font(.headline)
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(OVTheme.inkPrimary)
                 Spacer()
-                Text(vm.state == .unlocked ? "Abierta" : "Bloqueada")
-                    .font(.caption2.weight(.medium))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
+                Text(vm.state == .unlocked ? "Unlocked" : "Locked")
+                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
                     .background(
-                        (vm.state == .unlocked ? Color.green : Color.secondary).opacity(0.15),
+                        (vm.state == .unlocked ? OVTheme.emeraldSoft : OVTheme.surfaceMuted),
                         in: Capsule()
                     )
-                    .foregroundStyle(vm.state == .unlocked ? .green : .secondary)
+                    .foregroundStyle(vm.state == .unlocked ? OVTheme.emerald : OVTheme.inkMuted)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
+            .background(OVTheme.surface)
 
-            Divider()
+            Divider().overlay(OVTheme.border)
 
-            switch vm.state {
-            case .needsSetup:
-                VStack(spacing: 10) {
-                    Text("Aún no has creado tu bóveda local.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Button("Abrir asistente") {
-                        activateMainWindow()
+            Group {
+                switch vm.state {
+                case .needsSetup:
+                    VStack(spacing: 12) {
+                        Text("You haven't created a local vault yet.")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(OVTheme.inkSecondary)
+                        Button("Open Setup Assistant") {
+                            activateMainWindow()
+                        }
+                        .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent))
                     }
-                    .buttonStyle(.borderedProminent)
-                }
-                .padding(20)
+                    .padding(22)
 
-            case .locked:
-                VStack(spacing: 10) {
-                    SecureField("Contraseña Maestra", text: $quickPassword)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit {
-                            let pwd = quickPassword
-                            quickPassword = ""
-                            Task { await vm.unlock(masterPassword: pwd) }
+                case .locked:
+                    VStack(spacing: 10) {
+                        OVInputContainer(icon: "lock.fill") {
+                            SecureField("Master password", text: $quickPassword)
+                                .onSubmit {
+                                    let pwd = quickPassword
+                                    quickPassword = ""
+                                    Task { await vm.unlock(masterPassword: pwd) }
+                                }
                         }
 
-                    HStack(spacing: 8) {
-                        Button("Desbloquear") {
-                            let pwd = quickPassword
-                            quickPassword = ""
-                            Task { await vm.unlock(masterPassword: pwd) }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(quickPassword.isEmpty || vm.isBusy)
-
-                        if vm.isTouchIDEnabledForVault && vm.isTouchIDAvailable {
-                            Button {
-                                Task { await vm.unlockWithTouchID() }
-                            } label: {
-                                Label("Touch ID", systemImage: "touchid")
+                        HStack(spacing: 8) {
+                            Button("Unlock") {
+                                let pwd = quickPassword
+                                quickPassword = ""
+                                Task { await vm.unlock(masterPassword: pwd) }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.obsidian, fullWidth: true))
+                            .disabled(quickPassword.isEmpty || vm.isBusy)
+
+                            if vm.isTouchIDEnabledForVault && vm.isTouchIDAvailable {
+                                Button {
+                                    Task { await vm.unlockWithTouchID() }
+                                } label: {
+                                    Image(systemName: "touchid")
+                                }
+                                .buttonStyle(OVSecondaryButtonStyle())
+                                .help("Unlock with Touch ID")
+                            }
+                        }
+
+                        if let error = vm.errorMessage {
+                            Text(error)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(OVTheme.rose)
+                                .multilineTextAlignment(.center)
                         }
                     }
+                    .padding(14)
 
-                    if let error = vm.errorMessage {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .multilineTextAlignment(.center)
-                    }
-                }
-                .padding(14)
-
-            case .unlocked:
-                VStack(spacing: 8) {
-                    TextField("Buscar rápido...", text: $quickQuery)
-                        .textFieldStyle(.roundedBorder)
+                case .unlocked:
+                    VStack(spacing: 8) {
+                        OVInputContainer(icon: "magnifyingglass") {
+                            TextField("Quick search...", text: $quickQuery)
+                        }
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
-                    if matchingItems.isEmpty {
-                        Text("Sin coincidencias")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .padding(.vertical, 24)
-                    } else {
-                        ScrollView {
-                            LazyVStack(spacing: 4) {
-                                ForEach(matchingItems) { item in
-                                    HStack(spacing: 8) {
-                                        MonogramAvatar(
-                                            title: item.title,
-                                            initials: item.initials,
-                                            category: item.category,
-                                            size: 26
-                                        )
+                        if matchingItems.isEmpty {
+                            Text("No matching items")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(OVTheme.inkMuted)
+                                .padding(.vertical, 24)
+                        } else {
+                            ScrollView(showsIndicators: false) {
+                                LazyVStack(spacing: 5) {
+                                    ForEach(matchingItems) { item in
+                                        HStack(spacing: 9) {
+                                            MonogramAvatar(
+                                                title: item.title,
+                                                initials: item.initials,
+                                                category: item.category,
+                                                size: 28
+                                            )
 
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(item.title)
-                                                .font(.callout.weight(.medium))
-                                                .lineLimit(1)
-                                            Text(item.subtitle)
-                                                .font(.caption2)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-
-                                        Spacer()
-
-                                        Button {
-                                            Task { await vm.copyField(.username, for: item.id) }
-                                        } label: {
-                                            Image(systemName: "person.fill")
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .help("Copiar usuario")
-
-                                        Button {
-                                            Task { await vm.copyField(.password, for: item.id) }
-                                        } label: {
-                                            Image(systemName: "key.fill")
-                                        }
-                                        .buttonStyle(.borderless)
-                                        .help("Copiar contraseña oculta")
-
-                                        if item.hasTOTP {
-                                            Button {
-                                                Task { await vm.copyField(.totp, for: item.id) }
-                                            } label: {
-                                                Image(systemName: "clock.badge.checkmark")
-                                                    .foregroundStyle(.green)
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(item.title)
+                                                    .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                                                    .foregroundStyle(OVTheme.inkPrimary)
+                                                    .lineLimit(1)
+                                                Text(item.subtitle)
+                                                    .font(.system(size: 11))
+                                                    .foregroundStyle(OVTheme.inkMuted)
+                                                    .lineLimit(1)
                                             }
-                                            .buttonStyle(.borderless)
-                                            .help("Copiar código 2FA")
-                                        }
-                                    }
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
-                                }
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.bottom, 8)
-                        }
-                        .frame(maxHeight: 280)
-                    }
 
-                    if let toast = vm.toastMessage {
-                        Text(toast)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.green)
-                            .padding(.bottom, 4)
+                                            Spacer()
+
+                                            Button {
+                                                Task { await vm.copyField(.username, for: item.id) }
+                                            } label: {
+                                                Image(systemName: "person.fill")
+                                            }
+                                            .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.inkSecondary, background: OVTheme.surfaceMuted))
+                                            .help("Copy Username")
+
+                                            Button {
+                                                Task { await vm.copyField(.password, for: item.id) }
+                                            } label: {
+                                                Image(systemName: "key.fill")
+                                            }
+                                            .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.accent, background: OVTheme.accentSoft))
+                                            .help("Copy Password (Concealed)")
+
+                                            if item.hasTOTP {
+                                                Button {
+                                                    Task { await vm.copyField(.totp, for: item.id) }
+                                                } label: {
+                                                    Image(systemName: "clock.badge.checkmark")
+                                                }
+                                                .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.emerald, background: OVTheme.emeraldSoft))
+                                                .help("Copy 2FA Code")
+                                            }
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 7)
+                                        .background(OVTheme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
+                                    }
+                                }
+                                .padding(.horizontal, 12)
+                                .padding(.bottom, 8)
+                            }
+                            .frame(maxHeight: 280)
+                        }
+
+                        if let toast = vm.toastMessage {
+                            Text(toast)
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(OVTheme.emerald)
+                                .padding(.bottom, 6)
+                        }
                     }
                 }
             }
+            .background(OVTheme.canvas)
 
-            Divider()
+            Divider().overlay(OVTheme.border)
 
+            // Footer Bar
             HStack {
-                Button("Abrir ventana") {
+                Button("Open Window") {
                     activateMainWindow()
                 }
                 .buttonStyle(.plain)
-                .font(.caption)
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundStyle(OVTheme.accent)
 
                 Spacer()
 
                 if vm.state == .unlocked {
                     Button {
-                        vm.lock(reason: "Bloqueado desde Barra de Menús")
+                        vm.lock(reason: "Locked from Menu Bar")
                     } label: {
-                        Label("Bloquear", systemImage: "lock.fill")
+                        Label("Lock", systemImage: "lock.fill")
                     }
                     .buttonStyle(.plain)
-                    .font(.caption)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(OVTheme.inkSecondary)
                 }
 
-                Button("Salir") {
+                Button("Quit") {
                     vm.lock(reason: nil)
                     NSApplication.shared.terminate(nil)
                 }
                 .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.leading, 8)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(OVTheme.inkMuted)
+                .padding(.leading, 10)
             }
             .padding(.horizontal, 14)
-            .padding(.vertical, 9)
+            .padding(.vertical, 10)
+            .background(OVTheme.surface)
         }
-        .frame(width: 330)
+        .frame(width: 344)
     }
 
     private func activateMainWindow() {

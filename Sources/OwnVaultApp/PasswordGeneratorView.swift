@@ -3,8 +3,8 @@ import VaultCrypto
 
 struct PasswordGeneratorView: View {
     enum Mode: String, CaseIterable {
-        case characters = "Caracteres"
-        case passphrase = "Frase (Passphrase)"
+        case characters = "Random Password"
+        case passphrase = "Passphrase"
     }
 
     var onUsePassword: ((String) -> Void)?
@@ -21,19 +21,35 @@ struct PasswordGeneratorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("Modo", selection: $mode) {
+            // Custom Segmented Pill
+            HStack(spacing: 4) {
                 ForEach(Mode.allCases, id: \.self) { m in
-                    Text(m.rawValue).tag(m)
+                    let active = mode == m
+                    Button {
+                        mode = m
+                    } label: {
+                        Text(m.rawValue)
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(active ? .white : OVTheme.inkSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(active ? OVTheme.obsidian : Color.clear)
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            .padding(4)
+            .background(OVTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-            // Salida generada
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
+            // Generated Output Box
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
                     Text(generated)
-                        .font(.system(.title3, design: .monospaced).weight(.semibold))
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(OVTheme.inkPrimary)
                         .textSelection(.enabled)
                         .lineLimit(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -43,77 +59,105 @@ struct PasswordGeneratorView: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
-                    .buttonStyle(.bordered)
-                    .help("Generar nueva")
+                    .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.accent, background: OVTheme.accentSoft))
+                    .help("Regenerate")
                 }
-                .padding(12)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+                .padding(14)
+                .background(OVTheme.inputFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
 
                 StrengthMeterView(report: strength)
             }
 
-            // Opciones según modo
             if mode == .characters {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("Longitud: \(charOptions.length)")
-                            .font(.callout.weight(.medium))
-                        Slider(
-                            value: Binding(
-                                get: { Double(charOptions.length) },
-                                set: { charOptions.length = Int($0) }
-                            ),
-                            in: 8...64,
-                            step: 1
-                        )
+                        Text("Length")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkPrimary)
+                        Spacer()
+                        Text("\(charOptions.length) chars")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(OVTheme.accent)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(OVTheme.accentSoft, in: Capsule())
                     }
+
+                    Slider(
+                        value: Binding(
+                            get: { Double(charOptions.length) },
+                            set: { charOptions.length = Int($0) }
+                        ),
+                        in: 8...64,
+                        step: 1
+                    )
+                    .tint(OVTheme.accent)
 
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
                         GridRow {
-                            Toggle("Mayúsculas (A-Z)", isOn: $charOptions.includeUppercase)
-                            Toggle("Minúsculas (a-z)", isOn: $charOptions.includeLowercase)
+                            Toggle("Uppercase (A-Z)", isOn: $charOptions.includeUppercase)
+                            Toggle("Lowercase (a-z)", isOn: $charOptions.includeLowercase)
                         }
                         GridRow {
-                            Toggle("Números (0-9)", isOn: $charOptions.includeDigits)
-                            Toggle("Símbolos (!@#$)", isOn: $charOptions.includeSymbols)
+                            Toggle("Numbers (0-9)", isOn: $charOptions.includeDigits)
+                            Toggle("Symbols (!@#$)", isOn: $charOptions.includeSymbols)
                         }
                     }
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(OVTheme.inkPrimary)
 
-                    Toggle("Evitar caracteres ambiguos (0, O, 1, l, I)", isOn: $charOptions.excludeAmbiguous)
-                        .font(.callout)
+                    Toggle("Exclude ambiguous characters (0, O, 1, l, I)", isOn: $charOptions.excludeAmbiguous)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(OVTheme.inkSecondary)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        Text("Palabras: \(phraseOptions.wordCount)")
-                            .font(.callout.weight(.medium))
-                        Slider(
-                            value: Binding(
-                                get: { Double(phraseOptions.wordCount) },
-                                set: { phraseOptions.wordCount = Int($0) }
-                            ),
-                            in: 4...10,
-                            step: 1
-                        )
+                        Text("Words")
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkPrimary)
+                        Spacer()
+                        Text("\(phraseOptions.wordCount) words")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .foregroundStyle(OVTheme.accent)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(OVTheme.accentSoft, in: Capsule())
                     }
 
+                    Slider(
+                        value: Binding(
+                            get: { Double(phraseOptions.wordCount) },
+                            set: { phraseOptions.wordCount = Int($0) }
+                        ),
+                        in: 4...10,
+                        step: 1
+                    )
+                    .tint(OVTheme.accent)
+
                     HStack {
-                        Text("Separador:")
+                        Text("Separator")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(OVTheme.inkSecondary)
+                        Spacer()
                         Picker("", selection: $phraseOptions.separator) {
-                            Text("Guion (-)").tag("-")
-                            Text("Punto (.)").tag(".")
-                            Text("Guion bajo (_)").tag("_")
-                            Text("Espacio").tag(" ")
+                            Text("Dash (-)").tag("-")
+                            Text("Dot (.)").tag(".")
+                            Text("Under (_)").tag("_")
+                            Text("Space").tag(" ")
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
+                        .frame(width: 240)
                     }
 
                     HStack(spacing: 18) {
-                        Toggle("Capitalizar", isOn: $phraseOptions.capitalize)
-                        Toggle("Incluir número", isOn: $phraseOptions.appendNumber)
+                        Toggle("Capitalize", isOn: $phraseOptions.capitalize)
+                        Toggle("Include number", isOn: $phraseOptions.appendNumber)
                     }
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(OVTheme.inkPrimary)
                 }
             }
 
@@ -122,18 +166,18 @@ struct PasswordGeneratorView: View {
                     Button {
                         onCopyPassword(generated)
                     } label: {
-                        Label("Copiar segura", systemImage: "doc.on.doc")
+                        Label("Copy Concealed", systemImage: "doc.on.doc")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(OVSecondaryButtonStyle())
                 }
 
                 Spacer()
 
                 if let onUsePassword {
-                    Button("Usar contraseña") {
+                    Button("Use Password") {
                         onUsePassword(generated)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent))
                 }
             }
         }
@@ -158,12 +202,18 @@ struct PasswordGeneratorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Label("Generador Criptográfico", systemImage: "wand.and.stars")
-                    .font(.title3.bold())
+                HStack(spacing: 8) {
+                    Image(systemName: "wand.and.stars")
+                        .foregroundStyle(OVTheme.accent)
+                    Text("Cryptographic Generator")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(OVTheme.inkPrimary)
+                }
                 Spacer()
-                Button("Cerrar") { dismiss() }
+                Button("Done") { dismiss() }
+                    .buttonStyle(OVSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
             }
 
@@ -173,7 +223,8 @@ struct PasswordGeneratorSheet: View {
                 }
             )
         }
-        .padding(22)
-        .frame(width: 460)
+        .padding(24)
+        .frame(width: 470)
+        .background(OVTheme.surface)
     }
 }

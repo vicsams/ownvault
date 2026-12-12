@@ -10,19 +10,19 @@ public enum VaultCategory: String, Codable, CaseIterable, Identifiable, Sendable
 
     public var displayName: String {
         switch self {
-        case .login: return "Inicios de sesión"
-        case .secureNote: return "Notas seguras"
-        case .card: return "Tarjetas"
-        case .apiKey: return "Claves API / SSH"
+        case .login: return "Logins"
+        case .secureNote: return "Secure Notes"
+        case .card: return "Cards"
+        case .apiKey: return "API & SSH Keys"
         }
     }
 
     public var singularName: String {
         switch self {
-        case .login: return "Inicio de sesión"
-        case .secureNote: return "Nota segura"
-        case .card: return "Tarjeta"
-        case .apiKey: return "Clave API"
+        case .login: return "Login"
+        case .secureNote: return "Secure Note"
+        case .card: return "Card"
+        case .apiKey: return "API Key"
         }
     }
 
@@ -36,7 +36,7 @@ public enum VaultCategory: String, Codable, CaseIterable, Identifiable, Sendable
     }
 }
 
-/// Contenido sensible completo de un registro, siempre almacenado cifrado con AES-256-GCM.
+/// Complete sensitive payload of a vault entry, always stored encrypted with AES-256-GCM.
 public struct VaultItemPayload: Codable, Sendable, Equatable {
     public var title: String
     public var category: VaultCategory
@@ -101,7 +101,7 @@ public struct VaultRecord: Identifiable, Sendable, Equatable {
 
         return VaultItemSummary(
             id: id,
-            title: payload.title.isEmpty ? "Sin título" : payload.title,
+            title: payload.title.isEmpty ? "Untitled" : payload.title,
             subtitle: subtitle,
             category: payload.category,
             isFavorite: payload.isFavorite,
@@ -113,7 +113,7 @@ public struct VaultRecord: Identifiable, Sendable, Equatable {
     }
 }
 
-/// Vista ligera para listados y búsqueda que NO retiene contraseñas ni notas en texto plano en RAM.
+/// Lightweight list & search projection that does NOT hold plaintext passwords or notes in RAM.
 public struct VaultItemSummary: Identifiable, Sendable, Equatable, Hashable {
     public let id: UUID
     public let title: String

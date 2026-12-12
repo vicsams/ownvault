@@ -23,131 +23,152 @@ struct SetupVaultView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.accentColor.opacity(0.08), Color.clear],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            DotGridBackground()
 
-            VStack(spacing: 22) {
-                VStack(spacing: 10) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 52))
-                        .foregroundStyle(Color.accentColor)
-                        .symbolRenderingMode(.hierarchical)
+            VStack(spacing: 24) {
+                VStack(spacing: 12) {
+                    OwnVaultLogoView(size: 68)
 
-                    Text("Bienvenido a OwnVault")
-                        .font(.largeTitle.bold())
+                    VStack(spacing: 4) {
+                        Text("Create Your OwnVault")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkPrimary)
 
-                    Text("Crea tu bóveda cifrada 100% local en este Mac.\nNada se sube a la nube ni sale de tu equipo.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                        Text("Zero cloud. Zero network. Encrypted locally on this Mac.")
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(OVTheme.inkSecondary)
+                    }
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("Contraseña Maestra")
-                                .font(.headline)
+                            Text("MASTER PASSWORD")
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .tracking(0.8)
+                                .foregroundStyle(OVTheme.inkSecondary)
                             Spacer()
-                            Button(revealPassword ? "Ocultar" : "Mostrar") {
+                            Button(revealPassword ? "Hide" : "Show") {
                                 revealPassword.toggle()
                             }
                             .buttonStyle(.plain)
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
+                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .foregroundStyle(OVTheme.accent)
                         }
 
-                        Group {
+                        OVInputContainer(icon: "key.fill") {
                             if revealPassword {
-                                TextField("Mínimo 10 caracteres o una passphrase", text: $masterPassword)
+                                TextField("At least 10 characters or a passphrase", text: $masterPassword)
                             } else {
-                                SecureField("Mínimo 10 caracteres o una passphrase", text: $masterPassword)
+                                SecureField("At least 10 characters or a passphrase", text: $masterPassword)
                             }
                         }
-                        .textFieldStyle(.roundedBorder)
 
                         if !masterPassword.isEmpty {
                             StrengthMeterView(report: strength)
+                                .padding(.top, 2)
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirmar Contraseña Maestra")
-                            .font(.headline)
-                        Group {
+                        Text("CONFIRM MASTER PASSWORD")
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .tracking(0.8)
+                            .foregroundStyle(OVTheme.inkSecondary)
+
+                        OVInputContainer(icon: "checkmark.shield") {
                             if revealPassword {
-                                TextField("Repite tu contraseña maestra", text: $confirmPassword)
+                                TextField("Re-enter master password", text: $confirmPassword)
                             } else {
-                                SecureField("Repite tu contraseña maestra", text: $confirmPassword)
+                                SecureField("Re-enter master password", text: $confirmPassword)
                             }
                         }
-                        .textFieldStyle(.roundedBorder)
 
                         if !confirmPassword.isEmpty && !passwordsMatch {
-                            Label("Las contraseñas no coinciden", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.red)
+                            Label("Passwords do not match", systemImage: "exclamationmark.triangle.fill")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(OVTheme.rose)
                         }
                     }
 
-                    Divider()
+                    Divider().overlay(OVTheme.border)
 
-                    Toggle("Generar Clave de Recuperación local (recomendado)", isOn: $generateRecoveryKey)
-                        .font(.callout)
+                    VStack(spacing: 10) {
+                        Toggle(isOn: $generateRecoveryKey) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Generate Local Recovery Key")
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(OVTheme.inkPrimary)
+                                Text("Emergency offline key in case you forget your master password")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(OVTheme.inkMuted)
+                            }
+                        }
+                        .toggleStyle(.switch)
 
-                    if vm.isTouchIDAvailable {
-                        Toggle("Activar desbloqueo rápido con Touch ID (solo en este Mac)", isOn: $enableTouchID)
-                            .font(.callout)
+                        if vm.isTouchIDAvailable {
+                            Toggle(isOn: $enableTouchID) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("Enable Touch ID Unlock")
+                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(OVTheme.inkPrimary)
+                                    Text("Stored strictly in this Mac's local Keychain (never iCloud)")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(OVTheme.inkMuted)
+                                }
+                            }
+                            .toggleStyle(.switch)
+                        }
                     }
 
-                    HStack(spacing: 6) {
-                        Image(systemName: "externaldrive.fill.badge.checkmark")
-                            .foregroundStyle(.secondary)
-                        Text("Ubicación: \(vm.vaultURL.path)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    HStack(spacing: 7) {
+                        Image(systemName: "externaldrive.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(OVTheme.emerald)
+                        Text(vm.vaultURL.path)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(OVTheme.inkMuted)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
-                }
-                .padding(22)
-                .frame(maxWidth: 460)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.7))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(OVTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 8))
 
-                if let error = vm.errorMessage {
-                    Label(error, systemImage: "xmark.octagon.fill")
-                        .foregroundStyle(.red)
-                        .font(.callout)
-                }
-
-                Button {
-                    let pwd = masterPassword
-                    masterPassword = ""
-                    confirmPassword = ""
-                    Task {
-                        await vm.createVault(
-                            masterPassword: pwd,
-                            enableTouchID: enableTouchID,
-                            generateRecoveryKey: generateRecoveryKey
-                        )
+                    if let error = vm.errorMessage {
+                        Label(error, systemImage: "xmark.octagon.fill")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(OVTheme.rose)
                     }
-                } label: {
-                    HStack(spacing: 8) {
-                        if vm.isBusy {
-                            ProgressView().controlSize(.small)
+
+                    Button {
+                        let pwd = masterPassword
+                        masterPassword = ""
+                        confirmPassword = ""
+                        Task {
+                            await vm.createVault(
+                                masterPassword: pwd,
+                                enableTouchID: enableTouchID,
+                                generateRecoveryKey: generateRecoveryKey
+                            )
                         }
-                        Text(vm.isBusy ? "Derivando clave con Argon2id..." : "Crear Bóveda Local")
-                            .font(.headline)
+                    } label: {
+                        HStack(spacing: 8) {
+                            if vm.isBusy {
+                                ProgressView()
+                                    .controlSize(.small)
+                                    .tint(.white)
+                            }
+                            Text(vm.isBusy ? "Deriving Key with Argon2id..." : "Create Local Vault")
+                        }
                     }
-                    .frame(width: 260, height: 34)
+                    .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent, fullWidth: true))
+                    .disabled(!canCreate)
+                    .opacity(canCreate ? 1.0 : 0.5)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!canCreate)
+                .ovCard(cornerRadius: 20, padding: 24)
+                .frame(maxWidth: 460)
             }
             .padding(32)
         }
@@ -163,105 +184,103 @@ struct LockScreenView: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(
-                colors: [Color.accentColor.opacity(0.07), Color.clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            DotGridBackground()
 
-            VStack(spacing: 20) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(Color.accentColor)
-                    .symbolRenderingMode(.hierarchical)
+            VStack(spacing: 22) {
+                VStack(spacing: 12) {
+                    OwnVaultLogoView(size: 72)
 
-                VStack(spacing: 4) {
-                    Text("OwnVault bloqueado")
-                        .font(.title.bold())
-                    if let reason = vm.lastLockReason {
-                        Text(reason)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("Almacenamiento 100% local · Argon2id + AES-256-GCM")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 5) {
+                        Text("OwnVault is Locked")
+                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .foregroundStyle(OVTheme.inkPrimary)
+
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(OVTheme.emerald)
+                                .frame(width: 7, height: 7)
+                            Text(vm.lastLockReason ?? "Local-Only · Argon2id + AES-256-GCM")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(OVTheme.inkSecondary)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(OVTheme.surface, in: Capsule())
+                        .overlay(Capsule().strokeBorder(OVTheme.border, lineWidth: 1))
                     }
                 }
 
                 VStack(spacing: 14) {
                     if !useRecoveryMode {
-                        SecureField("Contraseña Maestra", text: $masterPassword)
-                            .textFieldStyle(.roundedBorder)
-                            .focused($isPasswordFocused)
-                            .onSubmit {
-                                submitMasterPassword()
-                            }
+                        OVInputContainer(icon: "lock.fill") {
+                            SecureField("Enter master password", text: $masterPassword)
+                                .focused($isPasswordFocused)
+                                .onSubmit { submitMasterPassword() }
+                        }
 
                         Button {
                             submitMasterPassword()
                         } label: {
                             HStack(spacing: 8) {
                                 if vm.isBusy {
-                                    ProgressView().controlSize(.small)
+                                    ProgressView().controlSize(.small).tint(.white)
                                 }
-                                Text(vm.isBusy ? "Verificando..." : "Desbloquear")
-                                    .frame(maxWidth: .infinity)
+                                Text(vm.isBusy ? "Unlocking..." : "Unlock Vault")
                             }
-                            .frame(height: 28)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.obsidian, fullWidth: true))
                         .disabled(masterPassword.isEmpty || vm.isBusy)
+                        .opacity(masterPassword.isEmpty || vm.isBusy ? 0.55 : 1)
 
                         if vm.isTouchIDEnabledForVault && vm.isTouchIDAvailable {
                             Button {
                                 Task { await vm.unlockWithTouchID() }
                             } label: {
-                                Label("Desbloquear con Touch ID", systemImage: "touchid")
-                                    .frame(maxWidth: .infinity, minHeight: 26)
+                                Label("Unlock with Touch ID", systemImage: "touchid")
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(OVSecondaryButtonStyle(fullWidth: true))
                             .disabled(vm.isBusy)
                         }
                     } else {
-                        TextField("OV-XXXX-XXXX-...", text: $recoveryKeyInput)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(.body, design: .monospaced))
-                            .onSubmit {
-                                submitRecoveryKey()
-                            }
+                        OVInputContainer(icon: "key.viewfinder") {
+                            TextField("OV-XXXX-XXXX-...", text: $recoveryKeyInput)
+                                .font(.system(size: 13, design: .monospaced))
+                                .onSubmit { submitRecoveryKey() }
+                        }
 
                         Button {
                             submitRecoveryKey()
                         } label: {
-                            Text(vm.isBusy ? "Recuperando..." : "Recuperar acceso")
-                                .frame(maxWidth: .infinity, minHeight: 28)
+                            Text(vm.isBusy ? "Recovering..." : "Recover Access")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent, fullWidth: true))
                         .disabled(recoveryKeyInput.isEmpty || vm.isBusy)
+                        .opacity(recoveryKeyInput.isEmpty || vm.isBusy ? 0.55 : 1)
                     }
 
-                    Button(useRecoveryMode ? "Volver a Contraseña Maestra" : "¿Olvidaste tu contraseña? Usar Clave de Recuperación") {
+                    if let error = vm.errorMessage {
+                        HStack(spacing: 6) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                            Text(error)
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(OVTheme.rose)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(OVTheme.roseSoft, in: RoundedRectangle(cornerRadius: 8))
+                    }
+
+                    Button(useRecoveryMode ? "Back to Master Password" : "Forgot password? Use Recovery Key") {
                         useRecoveryMode.toggle()
                         vm.errorMessage = nil
                     }
                     .buttonStyle(.plain)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(OVTheme.inkMuted)
+                    .padding(.top, 2)
                 }
-                .padding(22)
-                .frame(width: 360)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.7))
-
-                if let error = vm.errorMessage {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .font(.callout)
-                        .frame(maxWidth: 380)
-                        .multilineTextAlignment(.center)
-                }
+                .ovCard(cornerRadius: 20, padding: 22)
+                .frame(width: 380)
             }
             .padding(32)
         }
@@ -292,75 +311,52 @@ struct RecoveryKeySheet: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            Image(systemName: "key.viewfinder")
-                .font(.system(size: 42))
-                .foregroundStyle(.orange)
+            ZStack {
+                Circle()
+                    .fill(OVTheme.amberSoft)
+                    .frame(width: 58, height: 58)
+                Image(systemName: "key.viewfinder")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(OVTheme.amber)
+            }
 
-            Text("Guarda tu Clave de Recuperación")
-                .font(.title2.bold())
+            VStack(spacing: 6) {
+                Text("Save Your Recovery Key")
+                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .foregroundStyle(OVTheme.inkPrimary)
 
-            Text("OwnVault es 100% local y nadie puede restablecer tu contraseña maestra. Guarda esta clave en papel o en un respaldo seguro fuera de este equipo. Solo se mostrará esta vez.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                Text("OwnVault is 100% local and zero-knowledge—nobody can reset your master password. Store this key safely offline. It will only be shown once.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(OVTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
+            }
 
             Text(recoveryKey)
-                .font(.system(.callout, design: .monospaced).weight(.semibold))
+                .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                .foregroundStyle(OVTheme.inkPrimary)
                 .textSelection(.enabled)
-                .padding(14)
+                .padding(16)
                 .frame(maxWidth: .infinity)
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator))
+                .background(OVTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(OVTheme.borderStrong, lineWidth: 1))
 
             HStack(spacing: 12) {
                 Button {
                     vm.copyRecoveryKey(recoveryKey)
                 } label: {
-                    Label("Copiar clave", systemImage: "doc.on.doc")
+                    Label("Copy Key", systemImage: "doc.on.doc")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(OVSecondaryButtonStyle())
 
-                Button("La he guardado en un lugar seguro") {
+                Button("I Have Saved It Safely") {
                     vm.pendingRecoveryKey = nil
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.obsidian))
             }
         }
         .padding(28)
         .frame(width: 520)
-    }
-}
-
-struct StrengthMeterView: View {
-    let report: PasswordGenerator.StrengthReport
-
-    private var progress: Double {
-        min(max(report.entropyBits / 110.0, 0.05), 1.0)
-    }
-
-    private var tint: Color {
-        switch report.level {
-        case .weak: return .red
-        case .fair: return .orange
-        case .strong: return .blue
-        case .veryStrong: return .green
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ProgressView(value: progress)
-                .tint(tint)
-            HStack {
-                Text(report.level.rawValue)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(tint)
-                Spacer()
-                Text("\(Int(report.entropyBits.rounded())) bits de entropía")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
+        .background(OVTheme.surface)
     }
 }

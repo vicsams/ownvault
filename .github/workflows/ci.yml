@@ -23,5 +23,5 @@ jobs:
       - name: Run Cryptographic & Storage Tests
         run: ./Scripts/test.sh
 
-      - name: Build Release & Bundle App
-        run: ./Scripts/bundle-app.sh --unsigned
+      - name: Build Release & DMG Installer
+        run: ./Scripts/build-dmg.sh --unsigned

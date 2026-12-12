@@ -14,16 +14,17 @@ struct OwnVaultApp: App {
     var body: some Scene {
         WindowGroup("OwnVault", id: "main") {
             RootContentView(vm: vm)
-                .frame(minWidth: 820, minHeight: 540)
+                .preferredColorScheme(.light)
+                .frame(minWidth: 860, minHeight: 560)
                 .onAppear {
                     ProcessHardening.setScreenCaptureProtection(enabled: vm.screenCaptureProtectionEnabled)
                 }
         }
-        .defaultSize(width: 980, height: 640)
-        .windowStyle(.titleBar)
+        .defaultSize(width: 1020, height: 660)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Nuevo elemento") {
+                Button("New Item") {
                     if vm.state == .unlocked {
                         vm.showingNewItemSheet = true
                     }
@@ -32,21 +33,21 @@ struct OwnVaultApp: App {
                 .disabled(vm.state != .unlocked)
             }
 
-            CommandMenu("Bóveda") {
-                Button("Bloquear bóveda ahora") {
-                    vm.lock(reason: "Bloqueado manualmente")
+            CommandMenu("Vault") {
+                Button("Lock Vault Now") {
+                    vm.lock(reason: "Locked manually")
                 }
                 .keyboardShortcut("l", modifiers: .command)
                 .disabled(vm.state != .unlocked)
 
-                Button("Generador de contraseñas") {
+                Button("Password Generator") {
                     vm.showingGeneratorSheet = true
                 }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
 
                 Divider()
 
-                Button("Crear copia de seguridad local") {
+                Button("Create Local Backup") {
                     Task { await vm.createBackupNow() }
                 }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
@@ -56,6 +57,7 @@ struct OwnVaultApp: App {
 
         Settings {
             SettingsView(vm: vm)
+                .preferredColorScheme(.light)
         }
 
         MenuBarExtra(
@@ -63,6 +65,7 @@ struct OwnVaultApp: App {
             systemImage: vm.state == .unlocked ? "lock.open.fill" : "lock.shield.fill"
         ) {
             MenuBarPopoverView(vm: vm)
+                .preferredColorScheme(.light)
         }
         .menuBarExtraStyle(.window)
     }
@@ -70,15 +73,14 @@ struct OwnVaultApp: App {
 
 final class AppLifecycleDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Permite mostrar correctamente la ventana y recibir foco incluso ejecutado con `swift run`
         if NSApplication.shared.activationPolicy() != .regular {
             NSApplication.shared.setActivationPolicy(.regular)
         }
+        NSApplication.shared.appearance = NSAppearance(named: .aqua)
         NSApplication.shared.activate(ignoringOtherApps: true)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        // Mantiene activo el icono de la Barra de Menús con consumo mínimo
         false
     }
 }
@@ -103,27 +105,33 @@ struct RootContentView: View {
             if let toast = vm.toastMessage {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(OVTheme.emerald)
                     Text(toast)
-                        .font(.callout.weight(.medium))
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-                .padding(.bottom, 18)
+                .background(OVTheme.obsidian, in: Capsule())
+                .shadow(color: OVTheme.obsidian.opacity(0.25), radius: 12, y: 5)
+                .padding(.bottom, 22)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .sheet(isPresented: $vm.showingGeneratorSheet) {
             PasswordGeneratorSheet(vm: vm)
+                .preferredColorScheme(.light)
+        }
+        .sheet(isPresented: $vm.showingSettingsSheet) {
+            SettingsSheetWrapper(vm: vm)
+                .preferredColorScheme(.light)
         }
         .sheet(item: Binding(
             get: { vm.pendingRecoveryKey.map { RecoveryKeyBox(key: $0) } },
             set: { if $0 == nil { vm.pendingRecoveryKey = nil } }
         )) { box in
             RecoveryKeySheet(recoveryKey: box.key, vm: vm)
+                .preferredColorScheme(.light)
         }
     }
 }

@@ -47,10 +47,10 @@ public enum PasswordGenerator {
     }
 
     public enum StrengthLevel: String, Sendable {
-        case weak = "Débil"
-        case fair = "Aceptable"
-        case strong = "Fuerte"
-        case veryStrong = "Muy fuerte"
+        case weak = "Weak"
+        case fair = "Fair"
+        case strong = "Strong"
+        case veryStrong = "Very Strong"
     }
 
     public struct StrengthReport: Sendable, Equatable {

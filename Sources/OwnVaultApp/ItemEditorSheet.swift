@@ -40,108 +40,191 @@ struct ItemEditorSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Top Bar
             HStack {
-                Text(existing == nil ? "Nuevo elemento" : "Editar elemento")
-                    .font(.title3.bold())
+                Text(existing == nil ? "New Vault Item" : "Edit Vault Item")
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(OVTheme.inkPrimary)
+
                 Spacer()
-                Toggle("Favorito", isOn: $isFavorite)
-                    .toggleStyle(.checkbox)
-            }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 16)
 
-            Divider()
-
-            Form {
-                Picker("Categoría", selection: $category) {
-                    ForEach(VaultCategory.allCases) { cat in
-                        Label(cat.singularName, systemImage: cat.symbolName).tag(cat)
-                    }
+                Button {
+                    isFavorite.toggle()
+                } label: {
+                    Label(
+                        isFavorite ? "Favorited" : "Favorite",
+                        systemImage: isFavorite ? "star.fill" : "star"
+                    )
                 }
+                .buttonStyle(OVPillIconButtonStyle(
+                    tint: isFavorite ? OVTheme.amber : OVTheme.inkSecondary,
+                    background: isFavorite ? OVTheme.amberSoft : OVTheme.surfaceMuted
+                ))
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 18)
+            .background(OVTheme.surface)
 
-                TextField("Título (ej. GitHub, Banco, Servidor)", text: $title)
+            Divider().overlay(OVTheme.border)
 
-                TextField(category == .card ? "Titular / Número" : "Usuario / Email", text: $username)
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        if revealPassword {
-                            TextField(category == .apiKey ? "Secreto / Clave API" : "Contraseña", text: $password)
-                                .font(.system(.body, design: .monospaced))
-                        } else {
-                            SecureField(category == .apiKey ? "Secreto / Clave API" : "Contraseña", text: $password)
-                        }
-
-                        Button {
-                            revealPassword.toggle()
-                        } label: {
-                            Image(systemName: revealPassword ? "eye.slash" : "eye")
-                        }
-                        .buttonStyle(.borderless)
-
-                        Button {
-                            showInlineGenerator.toggle()
-                        } label: {
-                            Label("Generar", systemImage: "wand.and.stars")
-                        }
-                        .popover(isPresented: $showInlineGenerator, arrowEdge: .trailing) {
-                            PasswordGeneratorView(
-                                onUsePassword: { generated in
-                                    password = generated
-                                    showInlineGenerator = false
+            // Scrollable Custom Form Body
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    // Category Selector Pills
+                    VStack(alignment: .leading, spacing: 7) {
+                        fieldLabel("CATEGORY")
+                        HStack(spacing: 8) {
+                            ForEach(VaultCategory.allCases) { cat in
+                                let active = category == cat
+                                Button {
+                                    category = cat
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: cat.symbolName)
+                                            .font(.system(size: 11.5, weight: .semibold))
+                                        Text(cat.singularName)
+                                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                    }
+                                    .foregroundStyle(active ? .white : OVTheme.inkSecondary)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 7)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .fill(active ? OVTheme.obsidian : OVTheme.surface)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                            .strokeBorder(active ? Color.clear : OVTheme.border, lineWidth: 1)
+                                    )
                                 }
-                            )
-                            .padding(16)
-                            .frame(width: 400)
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
 
-                    if !password.isEmpty {
-                        StrengthMeterView(report: PasswordGenerator.evaluateStrength(password))
-                    }
-                }
-
-                TextField("Sitio web / URL (ej. https://github.com)", text: $url)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField("Semilla 2FA TOTP (Base32 o otpauth://)", text: $totpSecret)
-                        .font(.system(.body, design: .monospaced))
-                    if !totpSecret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        if let cfg = TOTPGenerator.Configuration.parse(totpSecret),
-                           let snap = try? TOTPGenerator.generate(config: cfg) {
-                            Label("Válido · Código actual: \(snap.formattedCode)", systemImage: "checkmark.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.green)
-                        } else {
-                            Label("Formato Base32 / otpauth inválido", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel("TITLE")
+                        OVInputContainer(icon: "tag.fill") {
+                            TextField("e.g. GitHub, AWS Production, Bank", text: $title)
                         }
                     }
-                }
 
-                TextField("Etiquetas (separadas por coma)", text: $tagsText)
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel(category == .card ? "CARDHOLDER / NUMBER" : "USERNAME / EMAIL")
+                        OVInputContainer(icon: "person.fill") {
+                            TextField("e.g. alex@domain.com", text: $username)
+                        }
+                    }
 
-                Section("Notas seguras") {
-                    TextEditor(text: $notes)
-                        .font(.body)
-                        .frame(minHeight: 80)
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator, lineWidth: 0.6))
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            fieldLabel(category == .apiKey ? "SECRET / API TOKEN" : "PASSWORD")
+                            Spacer()
+                            Button {
+                                showInlineGenerator.toggle()
+                            } label: {
+                                Label("Generate Strong", systemImage: "wand.and.stars")
+                            }
+                            .buttonStyle(OVPillIconButtonStyle(tint: OVTheme.accent, background: OVTheme.accentSoft))
+                            .popover(isPresented: $showInlineGenerator, arrowEdge: .trailing) {
+                                PasswordGeneratorView(
+                                    onUsePassword: { generated in
+                                        password = generated
+                                        showInlineGenerator = false
+                                    }
+                                )
+                                .padding(18)
+                                .frame(width: 410)
+                                .background(OVTheme.surface)
+                                .preferredColorScheme(.light)
+                            }
+                        }
+
+                        OVInputContainer(icon: "key.fill") {
+                            HStack {
+                                if revealPassword {
+                                    TextField("Enter secret", text: $password)
+                                        .font(.system(size: 13.5, design: .monospaced))
+                                } else {
+                                    SecureField("Enter secret", text: $password)
+                                }
+                                Button {
+                                    revealPassword.toggle()
+                                } label: {
+                                    Image(systemName: revealPassword ? "eye.slash" : "eye")
+                                        .foregroundStyle(OVTheme.inkMuted)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        if !password.isEmpty {
+                            StrengthMeterView(report: PasswordGenerator.evaluateStrength(password))
+                                .padding(.top, 2)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel("WEBSITE / ENDPOINT")
+                        OVInputContainer(icon: "globe") {
+                            TextField("https://example.com", text: $url)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel("2FA TOTP SECRET (BASE32 OR OTPAUTH://)")
+                        OVInputContainer(icon: "clock.badge.checkmark") {
+                            TextField("JBSWY3DPEHPK3PXP or otpauth://totp/...", text: $totpSecret)
+                                .font(.system(size: 13, design: .monospaced))
+                        }
+                        if !totpSecret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            if let cfg = TOTPGenerator.Configuration.parse(totpSecret),
+                               let snap = try? TOTPGenerator.generate(config: cfg) {
+                                Label("Valid · Live code: \(snap.formattedCode)", systemImage: "checkmark.circle.fill")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(OVTheme.emerald)
+                            } else {
+                                Label("Invalid Base32 / otpauth format", systemImage: "exclamationmark.triangle.fill")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(OVTheme.amber)
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel("TAGS (COMMA SEPARATED)")
+                        OVInputContainer(icon: "number") {
+                            TextField("work, personal, infra", text: $tagsText)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        fieldLabel("SECURE NOTES")
+                        TextEditor(text: $notes)
+                            .font(.system(size: 13))
+                            .foregroundStyle(OVTheme.inkPrimary)
+                            .scrollContentBackground(.hidden)
+                            .padding(10)
+                            .frame(minHeight: 84)
+                            .background(OVTheme.inputFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(OVTheme.border, lineWidth: 1))
+                    }
                 }
+                .padding(24)
             }
-            .formStyle(.grouped)
+            .background(OVTheme.canvas)
 
-            Divider()
+            Divider().overlay(OVTheme.border)
 
+            // Footer Actions
             HStack {
-                Button("Cancelar") {
-                    dismiss()
-                }
-                .keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(OVSecondaryButtonStyle())
+                    .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
-                Button("Guardar cifrado") {
+                Button("Save Encrypted") {
                     let parsedTags = tagsText
                         .split(separator: ",")
                         .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -171,13 +254,22 @@ struct ItemEditorSheet: View {
                         dismiss()
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(OVPrimaryButtonStyle(color: OVTheme.accent))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canSave)
+                .opacity(canSave ? 1 : 0.5)
             }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 15)
+            .background(OVTheme.surface)
         }
-        .frame(width: 540, height: 590)
+        .frame(width: 560, height: 630)
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+            .tracking(0.8)
+            .foregroundStyle(OVTheme.inkSecondary)
     }
 }
